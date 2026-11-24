@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Bouquet for Maha</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@500;600;700&display=swap">
+<style>
+/* Layout: title, vase in the middle, note under it, flower shelf at the bottom. Same paper look as the first page. */
+:root {
+  --paper: #f3efea;
+  --ink: #3f3236;
+  --rose: #b3243b;
+  --muted: #8a6f75;
+  --shelf: #e6d9cf;
+  --script: "Great Vibes", "Brush Script MT", cursive;
+  --body: "Quicksand", system-ui, sans-serif;
+  color-scheme: light;
+}
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' seed='7'/><feDiffuseLighting lighting-color='%23f6f2ed' surfaceScale='2.2'><feDistantLight azimuth='45' elevation='58'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+  background-size: 600px 600px;
+  color: var(--ink);
+  font-family: var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: hidden;
+}
+main { max-width: 520px; margin: 0 auto; padding-block: 24px 32px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+h1 { font-family: var(--script); font-weight: 400; color: var(--rose); font-size: clamp(42px, 11vw, 60px); margin: 0; line-height: 1.05; transform: rotate(-3deg); }
+.sub { font-weight: 700; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.vase { width: min(330px, 82vw); height: auto; display: block; }
+.note { min-height: 3.2em; font-size: 20px; font-weight: 600; color: var(--rose); margin: 0; max-width: 32ch; text-wrap: balance; }
+.note.show { animation: pop .5s cubic-bezier(.3,1.5,.5,1); }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.95); } }
+.count { font-size: 13px; color: var(--muted); margin: 0; font-variant-numeric: tabular-nums; }
+.shelf { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 12px; background: var(--shelf); border-radius: 18px; box-shadow: inset 0 -5px 0 rgba(120,80,70,.15); }
+.pick { width: 64px; height: 64px; border-radius: 16px; border: 0; background: rgba(255,255,255,.65); cursor: pointer; display: grid; place-items: center; transition: transform .15s; }
+.pick:hover { transform: translateY(-3px) rotate(-4deg); }
+.pick:active { transform: scale(.92); }
+.pick:disabled { opacity: .4; cursor: default; transform: none; }
+.pick:focus-visible, .again:focus-visible { outline: 3px solid #f6a9b6; outline-offset: 3px; }
+.pick svg { width: 48px; height: 48px; }
+.again { background: none; border: 0; font: 600 14px var(--body); color: var(--muted); text-decoration: underline; cursor: pointer; }
+.stem { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .7s cubic-bezier(.3,.8,.4,1) backwards; }
+.head { transform-box: fill-box; transform-origin: 50% 50%; animation: bloom .7s .45s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes bloom { from { transform: scale(0) rotate(-40deg); } }
+.petal { position: fixed; top: -30px; width: 14px; height: 12px; border-radius: 80% 0 80% 0; pointer-events: none; animation: fall linear forwards; opacity: .85; }
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; }
+  .petal { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Make a bouquet</h1>
+  <p class="sub">Tap a flower to add it to the vase</p>
+  <svg class="vase" viewBox="0 0 360 450" role="img" aria-label="A vase that fills with the flowers you pick">
+    <g id="stems"></g>
+    <path d="M146 292h68c2 12 8 18 22 30 30 26 40 52 36 84-4 30-30 40-58 42h-68c-28-2-54-12-58-42-4-32 6-58 36-84 14-12 20-18 22-30z" fill="#c4182f"/>
+    <path d="M140 288h80v12h-80z" fill="#9e1226"/>
+    <path d="M112 360c-8 26-2 54 18 70" stroke="#e8576c" stroke-width="6" fill="none" stroke-linecap="round" opacity=".5"/>
+    <text x="180" y="400" text-anchor="middle" font-family="Great Vibes, cursive" font-size="54" fill="#fff4f0">Maha</text>
+  </svg>
+  <p class="note" id="note" aria-live="polite">Pick any flower you like</p>
+  <p class="count" id="count">0 of 8 flowers</p>
+  <div class="shelf" id="shelf"></div>
+  <button class="again" id="again" hidden>Make it again</button>
+</main>
+
+<script>
+// Each tap adds one flower and shows the next note. Edit the notes here.
+const NOTES = [
+  "I love you, Maha.",
+  "You're my favourite person in the whole world.",
+  "You make every day better.",
+  "I'm so lucky to have you.",
+  "You're the most beautiful girl I know.",
+  "I'm always on your side.",
+  "I think about you all the time.",
+  "You deserve all the flowers in the world.",
+];
+const FINAL = "This one's for you, Maha 💐";
+
+// Each flower is drawn around 0,0 with a head about 50 units wide.
+const FLOWERS = {
+  rose: `<g>
+    <path d="M-22 3c-3-12 6-22 17-23 2 5-1 11-5 14s-9 5-12 9zM22 3c3-12-6-22-17-23-2 5 1 11 5 14s9 5 12 9z" fill="#a51f36"/>
+    <path d="M-21 2c1 13 10 21 21 21s20-8 21-21c-7 5-14 7-21 7s-14-2-21-7z" fill="#c22c44"/>
+    <path d="M-15-3c0-10 7-16 15-16s15 6 15 16c0 8-7 13-15 13s-15-5-15-13z" fill="#d23a52"/>
+    <path d="M-9-5c0-6 4-10 9-10s9 4 9 10c-3-3-6-4-9-4s-6 1-9 4z" fill="#e8576c"/>
+    <path d="M1-7c3.5.5 4.5 4 2 6s-6.5.5-6-3.5 5-7 9.5-4.5" fill="none" stroke="#8e1a2d" stroke-width="2" stroke-linecap="round"/></g>`,
+  tulip: `<g>
+    <path d="M-18-14c0 22 6 34 18 34s18-12 18-34l-9 9-9-15-9 15z" fill="#f27aa0"/>
+    <path d="M0-20l-9 15 9 25 9-25z" fill="#e0567f"/></g>`,
+  daisy: `<g>${[...Array(12)].map((_, i) => `<ellipse rx="5" ry="13" cy="-12" fill="#fff" stroke="#eadfda" stroke-width="1" transform="rotate(${i * 30})"/>`).join("")}<circle r="8" fill="#f7c843"/></g>`,
+  sunflower: `<g>${[...Array(14)].map((_, i) => `<ellipse rx="5" ry="12" cy="-15" fill="#f5b82e" transform="rotate(${i * 360 / 14})"/>`).join("")}<circle r="11" fill="#6b4226"/><circle r="6" fill="#553219"/></g>`,
+  lavender: `<g>${[...Array(7)].map((_, i) => `<ellipse cx="${i % 2 ? 4 : -4}" cy="${16 - i * 6}" rx="5" ry="4" fill="${i % 2 ? "#9b7fd6" : "#b49ae6"}"/>`).join("")}</g>`,
+  blossom: `<g>${[0, 72, 144, 216, 288].map(a => `<circle cy="-11" r="10" fill="#f9b3c0" transform="rotate(${a})"/>`).join("")}<circle r="6" fill="#fde3a7"/>${[0, 72, 144, 216, 288].map(a => `<line y2="-7" stroke="#e8576c" stroke-width="1.5" transform="rotate(${a + 36})"/>`).join("")}</g>`,
+};
+const NAMES = { rose: "Rose", tulip: "Tulip", daisy: "Daisy", sunflower: "Sunflower", lavender: "Lavender", blossom: "Cherry blossom" };
+
+// Where each new flower head goes in the vase, filled in this order (vase mouth is at 180,300).
+const SLOTS = [[180, 150], [118, 178], [242, 178], [150, 100], [212, 104], [84, 230], [276, 230], [180, 58]];
+
+const stems = document.getElementById("stems");
+const note = document.getElementById("note");
+const count = document.getElementById("count");
+const shelf = document.getElementById("shelf");
+const again = document.getElementById("again");
+let added = 0;
+
+shelf.innerHTML = Object.keys(FLOWERS).map(k =>
+  `<button class="pick" data-k="${k}" aria-label="Add a ${NAMES[k]}"><svg viewBox="-30 -30 60 60">${FLOWERS[k]}</svg></button>`).join("");
+shelf.onclick = e => { const b = e.target.closest(".pick"); if (b) add(b.dataset.k); };
+
+function add(kind) {
+  if (added >= SLOTS.length) return;
+  const [x, y] = SLOTS[added];
+  const sx = 180 + (x - 180) * 0.18;
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.innerHTML = `<path class="stem" d="M${sx} 300 Q${(sx + x) / 2} ${(300 + y) / 2 + 20} ${x} ${y + 18}" stroke="#4d8446" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    <path class="head" d="M${(sx + x) / 2} ${(300 + y) / 2 + 20}c-14-10-26-4-30 4 12 6 22 4 30-4z" fill="#6aa760"/>
+    <g transform="translate(${x} ${y}) rotate(${(Math.random() * 30 - 15).toFixed(0)}) scale(1.6)"><g class="head">${FLOWERS[kind]}</g></g>`;
+  // Fill from the middle, but keep later (taller) flowers behind earlier ones.
+  stems.prepend(g);
+  note.textContent = NOTES[added];
+  note.classList.remove("show"); void note.offsetWidth; note.classList.add("show");
+  added++;
+  count.textContent = `${added} of ${SLOTS.length} flowers`;
+  if (added === SLOTS.length) setTimeout(finish, 1400);
+}
+
+function finish() {
+  note.textContent = FINAL;
+  note.classList.remove("show"); void note.offsetWidth; note.classList.add("show");
+  count.textContent = "Your bouquet is ready";
+  shelf.querySelectorAll(".pick").forEach(b => b.disabled = true);
+  again.hidden = false;
+  for (let i = 0; i < 40; i++) {
+    const p = document.createElement("div");
+    p.className = "petal";
+    p.style.left = Math.random() * 100 + "vw";
+    p.style.setProperty("--dx", (Math.random() * 160 - 80) + "px");
+    p.style.animationDuration = 4 + Math.random() * 4 + "s";
+    p.style.animationDelay = Math.random() * 2 + "s";
+    p.style.background = Math.random() < .5 ? "#f6a9b6" : "#e8576c";
+    document.body.appendChild(p);
+    p.addEventListener("animationend", () => p.remove());
+  }
+}
+
+again.onclick = () => {
+  stems.innerHTML = "";
+  added = 0;
+  note.textContent = "Pick any flower you like";
+  count.textContent = `0 of ${SLOTS.length} flowers`;
+  shelf.querySelectorAll(".pick").forEach(b => b.disabled = false);
+  again.hidden = true;
+};
+</script>
+</body>
+</html>
