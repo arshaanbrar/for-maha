@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scratch Cards for Maha</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@500;600;700&display=swap">
+<style>
+/* Layout: title, then three lottery-style scratch tickets stacked; a final line appears when all are scratched. */
+:root {
+  --paper: #f3efea;
+  --ink: #3f3236;
+  --rose: #b3243b;
+  --muted: #8a6f75;
+  --ticket: #fff8f4;
+  --script: "Great Vibes", "Brush Script MT", cursive;
+  --body: "Quicksand", system-ui, sans-serif;
+  color-scheme: light;
+}
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' seed='7'/><feDiffuseLighting lighting-color='%23f6f2ed' surfaceScale='2.2'><feDistantLight azimuth='45' elevation='58'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+  background-size: 600px 600px;
+  color: var(--ink);
+  font-family: var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: hidden;
+}
+main { max-width: 460px; margin: 0 auto; padding-block: 28px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; }
+h1 { font-family: var(--script); font-weight: 400; color: var(--rose); font-size: clamp(42px, 11vw, 60px); margin: 0; line-height: 1.05; transform: rotate(-3deg); }
+.sub { font-weight: 700; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: -8px 0 0; }
+.ticket { position: relative; width: 100%; aspect-ratio: 2.4 / 1; max-width: 100%; border-radius: 16px; background: var(--ticket); border: 2px dashed #e7a3b0; box-shadow: 0 6px 16px rgba(120,40,60,.12); overflow: hidden; }
+.ticket .prize { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px 18px; }
+.ticket .prize b { display: block; font-family: var(--script); font-weight: 400; color: var(--rose); font-size: clamp(30px, 8vw, 40px); line-height: 1.1; }
+.ticket .prize span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.ticket canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; transition: opacity .6s; }
+.ticket.done canvas { opacity: 0; pointer-events: none; }
+.final { font-size: 22px; font-weight: 700; color: var(--rose); margin: 4px 0 0; min-height: 1.4em; }
+.final.show { animation: pop .6s cubic-bezier(.3,1.5,.5,1); }
+@keyframes pop { from { opacity: 0; transform: scale(.9); } }
+.heart { position: fixed; bottom: -40px; font-size: 22px; pointer-events: none; animation: rise linear forwards; }
+@keyframes rise { to { transform: translate(var(--dx), -115vh) rotate(var(--rot)); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; }
+  .heart { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Scratch to win</h1>
+  <p class="sub">Rub each card with your finger</p>
+  <div id="cards"></div>
+  <p class="final" id="final" aria-live="polite"></p>
+</main>
+
+<script>
+// Each card: the big line and the small line under it. Edit them here.
+const CARDS = [
+  ["I love you", "you win, every single time"],
+  ["Free hug", "redeemable anytime, no expiry"],
+  ["You're my favourite", "person in the whole world"],
+];
+const FINAL = "Jackpot: me, forever. I love you, Maha 💕";
+
+const box = document.getElementById("cards");
+box.style.cssText = "display:flex;flex-direction:column;gap:18px;width:100%";
+let scratched = 0;
+
+CARDS.forEach(([big, small], i) => {
+  const t = document.createElement("div");
+  t.className = "ticket";
+  t.innerHTML = `<div class="prize"><div><b>${big}</b><span>${small}</span></div></div><canvas aria-label="Scratch card ${i + 1}, rub to reveal"></canvas>`;
+  box.appendChild(t);
+  setup(t);
+});
+
+function setup(t) {
+  const c = t.querySelector("canvas");
+  const ctx = c.getContext("2d");
+  let ready = false, down = false;
+
+  function paint() {
+    const r = c.getBoundingClientRect(), d = devicePixelRatio || 1;
+    c.width = r.width * d; c.height = r.height * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    const g = ctx.createLinearGradient(0, 0, r.width, r.height);
+    g.addColorStop(0, "#d9a7b4"); g.addColorStop(.5, "#f1d3da"); g.addColorStop(1, "#c98d9d");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, r.width, r.height);
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    for (let i = 0; i < 18; i++) ctx.fillText("♥", Math.random() * r.width, Math.random() * r.height);
+    ctx.fillStyle = "#7a2f43"; ctx.font = "700 15px Quicksand, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("SCRATCH HERE ♥", r.width / 2, r.height / 2 + 5);
+    ctx.globalCompositeOperation = "destination-out";
+    ready = true;
+  }
+  paint();
+
+  function rub(e) {
+    if (!down || t.classList.contains("done")) return;
+    const r = c.getBoundingClientRect();
+    ctx.beginPath(); ctx.arc(e.clientX - r.left, e.clientY - r.top, 22, 0, Math.PI * 2); ctx.fill();
+  }
+  c.addEventListener("pointerdown", e => { down = true; c.setPointerCapture(e.pointerId); rub(e); });
+  c.addEventListener("pointermove", rub);
+  c.addEventListener("pointerup", () => { down = false; check(); });
+  c.addEventListener("pointercancel", () => { down = false; });
+
+  // Reveal fully once about half the card is cleared (sample every 16th pixel's alpha).
+  function check() {
+    if (!ready || t.classList.contains("done")) return;
+    const px = ctx.getImageData(0, 0, c.width, c.height).data;
+    let clear = 0, n = 0;
+    for (let i = 3; i < px.length; i += 64) { n++; if (px[i] === 0) clear++; }
+    if (clear / n > 0.5) reveal();
+  }
+  function reveal() {
+    t.classList.add("done");
+    if (++scratched === CARDS.length) win();
+  }
+  t.reveal = reveal;
+}
+
+function win() {
+  const f = document.getElementById("final");
+  f.textContent = FINAL;
+  f.classList.add("show");
+  for (let i = 0; i < 30; i++) {
+    const h = document.createElement("div");
+    h.className = "heart";
+    h.textContent = ["💕", "❤️", "🌸", "💗"][i % 4];
+    h.style.left = Math.random() * 100 + "vw";
+    h.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+    h.style.setProperty("--rot", (Math.random() * 90 - 45) + "deg");
+    h.style.animationDuration = 4 + Math.random() * 3 + "s";
+    h.style.animationDelay = Math.random() * 2 + "s";
+    document.body.appendChild(h);
+    h.addEventListener("animationend", () => h.remove());
+  }
+}
+</script>
+</body>
+</html>
