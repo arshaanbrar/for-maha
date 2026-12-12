@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catch My Hearts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@500;600;700&display=swap">
+<style>
+/* Layout: title and the latest message on top, the game field fills the rest; an end card lists every message. */
+:root {
+  --paper: #f3efea;
+  --ink: #3f3236;
+  --rose: #b3243b;
+  --muted: #8a6f75;
+  --card: #fff8f4;
+  --script: "Great Vibes", "Brush Script MT", cursive;
+  --body: "Quicksand", system-ui, sans-serif;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' seed='7'/><feDiffuseLighting lighting-color='%23f6f2ed' surfaceScale='2.2'><feDistantLight azimuth='45' elevation='58'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+  background-size: 600px 600px;
+  color: var(--ink);
+  font-family: var(--body);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
+}
+header { text-align: center; padding: 14px max(16px, env(safe-area-inset-left, 0px)) 6px; }
+h1 { font-family: var(--script); font-weight: 400; color: var(--rose); font-size: clamp(38px, 10vw, 54px); margin: 0; line-height: 1.05; }
+.sub { font-weight: 700; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 2px 0 0; }
+.msg { min-height: 2.6em; margin: 10px auto 0; max-width: 30ch; font-size: 20px; font-weight: 700; color: var(--rose); text-wrap: balance; }
+.msg.show { animation: pop .45s cubic-bezier(.3,1.5,.5,1); }
+@keyframes pop { from { opacity: 0; transform: scale(.85); } }
+.count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 2px 0 0; }
+.field { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+[hidden] { display: none !important; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; }
+.card { background: var(--card); border-radius: 20px; padding: 24px 22px; max-width: 380px; width: 100%; max-height: 100%; overflow: auto; box-sizing: border-box; text-align: center; box-shadow: 0 10px 30px rgba(120,40,60,.15); }
+.card h2 { font-family: var(--script); font-weight: 400; color: var(--rose); font-size: 44px; margin: 0 0 8px; line-height: 1.1; }
+.card ol { text-align: left; margin: 0 0 16px; padding-left: 22px; line-height: 1.8; font-weight: 600; }
+.card p { margin: 0 0 16px; color: var(--muted); font-weight: 600; }
+.btn { border: 0; border-radius: 999px; background: var(--rose); color: #fff; font: 700 16px var(--body); padding: 12px 28px; cursor: pointer; box-shadow: 0 4px 0 #8e1a2d; }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #8e1a2d; }
+.btn:focus-visible { outline: 3px solid #f6a9b6; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .msg.show { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Catch my hearts</h1>
+  <p class="sub">Slide the basket to catch them</p>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <p class="count" id="count">0 of 10 caught</p>
+</header>
+<div class="field" id="field">
+  <canvas id="c" aria-label="Game: move the basket left and right to catch falling hearts"></canvas>
+  <div class="overlay" id="start">
+    <div class="card">
+      <h2>Hey Maha</h2>
+      <p>Catch 10 hearts to read my messages. Drag your finger (or use the arrow keys) to move the basket.</p>
+      <button class="btn" id="go">Play</button>
+    </div>
+  </div>
+  <div class="overlay" id="end" hidden>
+    <div class="card">
+      <h2>You caught them all</h2>
+      <ol id="all"></ol>
+      <button class="btn" id="again">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// One message per heart caught, in this order. Edit them here.
+const MESSAGES = [
+  "yk i love you baby",
+  "i'm sorry for always arguing with you",
+  "i can't wait to see u",
+  "ur my wifey",
+  "youre so sexy",
+  "see me soon",
+  "i wanna kiss you on both lips",
+  "we together forever",
+  "hey mommy",
+  "ur so cutie",
+];
+const ITEMS = ["❤️", "💕", "🌹", "💗", "🌸", "💖"];
+
+const c = document.getElementById("c"), ctx = c.getContext("2d");
+const msg = document.getElementById("msg"), count = document.getElementById("count");
+let W = 0, H = 0, basketX = 0, falling = [], caught = 0, running = false, last = 0, spawnIn = 0;
+const keys = {};
+
+function size() {
+  const r = c.getBoundingClientRect(), d = devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  c.width = W * d; c.height = H * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  basketX = basketX ? Math.min(Math.max(basketX, 30), W - 30) : W / 2;
+}
+addEventListener("resize", size);
+
+function aim(e) { const r = c.getBoundingClientRect(); basketX = Math.min(Math.max(e.clientX - r.left, 30), W - 30); }
+c.addEventListener("pointerdown", e => { c.setPointerCapture(e.pointerId); aim(e); });
+c.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.buttons) aim(e); });
+addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { keys[e.key] = true; e.preventDefault(); } });
+addEventListener("keyup", e => { keys[e.key] = false; });
+
+// A heart counts as caught when it reaches the basket rim and is within the basket's width.
+function isCaught(item, bx, rimY) { return item.y >= rimY && item.y <= rimY + 30 && Math.abs(item.x - bx) < 42; }
+
+function start() {
+  document.getElementById("start").hidden = true;
+  document.getElementById("end").hidden = true;
+  size();
+  falling = []; caught = 0; spawnIn = 0;
+  msg.textContent = ""; count.textContent = `0 of ${MESSAGES.length} caught`;
+  running = true; last = performance.now();
+  requestAnimationFrame(tick);
+}
+
+function tick(now) {
+  if (!running) return;
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  if (keys.ArrowLeft) basketX = Math.max(30, basketX - 420 * dt);
+  if (keys.ArrowRight) basketX = Math.min(W - 30, basketX + 420 * dt);
+
+  spawnIn -= dt;
+  if (spawnIn <= 0) {
+    falling.push({ x: 24 + Math.random() * (W - 48), y: -20, v: 130 + Math.random() * 90 + caught * 8, e: ITEMS[Math.floor(Math.random() * ITEMS.length)], spin: Math.random() * 2 - 1 });
+    spawnIn = 0.75 + Math.random() * 0.5;
+  }
+  const rimY = H - 62;
+  falling = falling.filter(f => {
+    f.y += f.v * dt;
+    if (isCaught(f, basketX, rimY)) { catchOne(f); return false; }
+    return f.y < H + 30;
+  });
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "30px sans-serif";
+  for (const f of falling) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.sin(now / 400 + f.spin * 5) * 0.3); ctx.fillText(f.e, 0, 0); ctx.restore();
+  }
+  ctx.font = "60px sans-serif";
+  ctx.fillText("🧺", basketX, H - 40);
+  requestAnimationFrame(tick);
+}
+
+function catchOne() {
+  msg.textContent = MESSAGES[caught];
+  msg.classList.remove("show"); void msg.offsetWidth; msg.classList.add("show");
+  caught++;
+  count.textContent = `${caught} of ${MESSAGES.length} caught`;
+  if (caught === MESSAGES.length) { running = false; setTimeout(finish, 900); }
+}
+
+function finish() {
+  document.getElementById("all").innerHTML = MESSAGES.map(m => `<li>${m}</li>`).join("");
+  document.getElementById("end").hidden = false;
+  msg.textContent = "I love you, Maha 💕";
+  count.textContent = "All 10 caught";
+}
+
+// Quick self-check of the catch rule.
+console.assert(isCaught({ x: 100, y: 200 }, 110, 190) && !isCaught({ x: 200, y: 200 }, 110, 190) && !isCaught({ x: 100, y: 100 }, 110, 190), "catch rule");
+
+document.getElementById("go").onclick = start;
+document.getElementById("again").onclick = start;
+size();
+</script>
+</body>
+</html>
