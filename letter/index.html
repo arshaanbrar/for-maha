@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowers for Maha</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Great+Vibes&family=Quicksand:wght@500;600;700&display=swap">
+<style>
+/* Layout: one centered card per step on crumpled paper; steps swap with a soft fade. Single paper look on purpose. */
+:root {
+  --paper: #f3efea;
+  --ink: #3f3236;
+  --rose: #b3243b;
+  --rose-deep: #8e1a2d;
+  --blush: #f6a9b6;
+  --leaf: #5f9a58;
+  --display: "Alfa Slab One", Georgia, serif;
+  --script: "Great Vibes", "Brush Script MT", cursive;
+  --body: "Quicksand", system-ui, sans-serif;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' seed='7'/><feDiffuseLighting lighting-color='%23f6f2ed' surfaceScale='2.2'><feDistantLight azimuth='45' elevation='58'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+  background-size: 600px 600px;
+  color: var(--ink);
+  font-family: var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: hidden;
+}
+main { min-height: 100%; display: grid; place-items: center; padding-block: 32px; }
+.step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; animation: in .6s ease both; width: 100%; max-width: 640px; }
+@keyframes in { from { opacity: 0; transform: translateY(10px); } }
+h1 { font-family: var(--display); font-weight: 400; color: var(--rose); font-size: clamp(30px, 7vw, 46px); letter-spacing: .02em; margin: 6px 0 0; text-wrap: balance; }
+.sub { font-weight: 700; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #8a6f75; margin: 0; }
+.btns { display: flex; gap: 14px; margin-top: 10px; }
+.round { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--rose); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 0 var(--rose-deep); transition: transform .15s; }
+.round:hover { transform: translateY(-2px) scale(1.06); }
+.round:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--rose-deep); }
+.round:focus-visible, .env:focus-visible, .again:focus-visible { outline: 3px solid var(--blush); outline-offset: 3px; }
+.round svg { width: 26px; height: 26px; }
+.cat { width: min(210px, 60vw); height: auto; }
+.bob { animation: bob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bob { 50% { transform: translateY(-5px) rotate(-2deg); } }
+.float { animation: float 3s ease-in-out infinite; }
+.float.d2 { animation-delay: -1s; } .float.d3 { animation-delay: -2s; }
+@keyframes float { 50% { transform: translateY(-6px); } }
+
+.script { font-family: var(--script); color: var(--rose); font-size: clamp(44px, 11vw, 66px); font-weight: 400; margin: 0; line-height: 1; transform: rotate(-3deg); }
+.bouquet { position: relative; width: min(360px, 88vw); }
+.bouquet svg.flowers { width: 100%; height: auto; display: block; }
+.stem { transform-box: fill-box; transform-origin: 50% 100%; animation: grow 1.1s cubic-bezier(.3,.8,.4,1) backwards; }
+.head { transform-box: fill-box; transform-origin: 50% 50%; animation: bloom .9s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes bloom { from { transform: scale(0) rotate(-40deg); } }
+.env { position: absolute; right: 0; bottom: -2%; width: 25%; background: none; border: 0; padding: 0; cursor: pointer; animation: pop .5s 3.6s ease backwards, wiggle 1.6s 4.2s ease-in-out infinite; }
+.env svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 4px 6px rgba(80,20,30,.25)); }
+@keyframes pop { from { opacity: 0; } }
+@keyframes wiggle { 0%,70%,100% { transform: rotate(0); } 78% { transform: rotate(-9deg); } 86% { transform: rotate(8deg); } 94% { transform: rotate(-4deg); } }
+
+.letter { text-align: left; max-width: 62ch; position: relative; z-index: 1; padding: 28px 24px; background: color-mix(in srgb, var(--paper) 78%, transparent); border-radius: 18px; }
+.garden { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.bud { position: absolute; height: auto; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); animation: budIn .9s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes budIn { from { transform: translate(-50%, -50%) scale(0) rotate(-60deg); } }
+.letter .script { text-align: center; align-self: center; margin-bottom: 14px; }
+.letter p { font-size: 17px; line-height: 1.7; margin: 0 0 14px; animation: in .9s ease backwards; }
+.sign { font-weight: 700; color: var(--rose); }
+.again { align-self: center; margin-top: 18px; background: none; border: 0; font: 600 14px var(--body); color: #8a6f75; text-decoration: underline; cursor: pointer; }
+.petal { position: fixed; top: -30px; width: 14px; height: 12px; background: var(--blush); border-radius: 80% 0 80% 0; pointer-events: none; animation: fall linear forwards; opacity: .85; }
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  .petal { display: none; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- rose head, drawn around 0,0 -->
+    <symbol id="rose" viewBox="-50 -50 100 100">
+      <path d="M-44 6c-6-24 12-44 34-46 4 10-2 22-10 28-8 6-18 10-24 18z" fill="#a51f36"/>
+      <path d="M44 6c6-24-12-44-34-46-4 10 2 22 10 28 8 6 18 10 24 18z" fill="#a51f36"/>
+      <path d="M-42 4c2 26 20 42 42 42s40-16 42-42c-14 10-28 14-42 14S-28 14-42 4z" fill="#c22c44"/>
+      <path d="M-30-6c0-20 14-32 30-32s30 12 30 32c0 16-14 26-30 26s-30-10-30-26z" fill="#d23a52"/>
+      <path d="M-30-6c8 10 18 16 30 16s22-6 30-16c0 16-14 26-30 26S-30 10-30-6z" fill="#b8243c"/>
+      <path d="M-18-10c0-12 8-20 18-20s18 8 18 20c-6-6-12-8-18-8s-12 2-18 8z" fill="#e8576c"/>
+      <path d="M2-14c7 1 9 8 4 12s-13 1-12-7 10-14 19-9" fill="none" stroke="#8e1a2d" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="leaf" viewBox="-20 -10 40 20">
+      <path d="M-18 0C-8-10 8-10 18 0 8 10-8 10-18 0z" fill="#6aa760"/>
+      <path d="M-16 0h30" stroke="#4d8446" stroke-width="1.5"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main id="app"></main>
+
+<script>
+// Edit the letter here. Each string is one paragraph.
+const HER = "Maha";
+const FROM = "Arshaan";
+const LETTER_TITLE = "For You, My Love";
+const LETTER = [
+  `Maha, you spend your days making flowers beautiful for everyone else. You're the best florist I know, and it's about time someone made a bouquet for you. You deserve flowers more than anyone.`,
+  `I know we haven't been at our best lately, and I'm sorry for my part in that. None of it changes how I feel about you. I still look at you and feel lucky every single time.`,
+  `I want to do better for you and for us. You make my life brighter, and I'm not going anywhere.`,
+  `I love you, Maha. Always.`
+];
+
+const app = document.getElementById("app");
+const check = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const cross = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`;
+const back = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6M11 6l-6 6 6 6"/></svg>`;
+
+function cat(sad) {
+  const eyes = sad
+    ? `<path d="M74 104q8-7 16 0M120 104q8-7 16 0" stroke="#3a2a2e" stroke-width="4" fill="none" stroke-linecap="round"/>
+       <path d="M80 112q-3 8 0 12q3-4 0-12z" fill="#8fc7ef"/>`
+    : `<ellipse cx="84" cy="104" rx="10" ry="12" fill="#2b1f22"/><ellipse cx="126" cy="104" rx="10" ry="12" fill="#2b1f22"/>
+       <circle cx="87" cy="99" r="3.6" fill="#fff"/><circle cx="129" cy="99" r="3.6" fill="#fff"/>`;
+  const mouth = sad
+    ? `<path d="M98 124q7-5 14 0" stroke="#3a2a2e" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    : `<path d="M96 120q4.5 6 9 0q4.5 6 9 0" stroke="#3a2a2e" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  const extras = sad ? "" : `
+    <g class="float"><path d="M40 70c-10-12 4-24 12-12 8-12 22 0 12 12l-12 12z" fill="#f48aa0"/></g>
+    <g class="float d2"><path d="M150 52c-8-10 3-19 10-10 7-9 18 0 10 10l-10 10z" fill="#f7a6b6"/></g>
+    <g class="float d3" transform="translate(104 34)">${flower("#e8576c")}</g>
+    <g class="float" transform="translate(58 40) scale(.8)">${flower("#b9a3f0")}</g>
+    <g class="float d2" transform="translate(170 92) scale(.75)">${flower("#7fa8f0")}</g>`;
+  return `<svg class="cat" viewBox="0 0 210 200" role="img" aria-label="${sad ? "A sad little cat" : "A happy little cat with flowers"}">
+    ${extras}
+    <g class="bob">
+      <ellipse cx="105" cy="186" rx="58" ry="7" fill="#3f3236" opacity=".08"/>
+      <path d="M62 78l-6-30 28 18zM148 78l6-30-28 18z" fill="#fff" stroke="#e9dcdc" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M63 70l-3-14 12 9zM147 70l3-14-12 9z" fill="#f6b8c3"/>
+      <path d="M105 64c-38 0-56 24-56 56 0 20 4 40 10 58q46 10 92 0c6-18 10-38 10-58 0-32-18-56-56-56z" fill="#fff" stroke="#e9dcdc" stroke-width="2.5"/>
+      <ellipse cx="68" cy="122" rx="12" ry="8" fill="#f9b3c0" opacity=".85"/>
+      <ellipse cx="142" cy="122" rx="12" ry="8" fill="#f9b3c0" opacity=".85"/>
+      ${eyes}${mouth}
+      <path d="M82 176q0-12 10-12M128 176q0-12-10-12" stroke="#e9dcdc" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    </g>
+  </svg>`;
+}
+function flower(c) {
+  return `<g>${[0,72,144,216,288].map(a => `<ellipse rx="6" ry="9" cy="-8" fill="${c}" transform="rotate(${a})"/>`).join("")}<circle r="4.5" fill="#ffd35c"/></g>`;
+}
+
+function ask() {
+  app.innerHTML = `<section class="step">
+    ${cat(false)}
+    <h1>HEY ${HER.toUpperCase()}!</h1>
+    <p class="sub">Would you like to see your gift?</p>
+    <div class="btns">
+      <button class="round" id="no" aria-label="No">${cross}</button>
+      <button class="round" id="yes" aria-label="Yes">${check}</button>
+    </div></section>`;
+  no.onclick = please;
+  yes.onclick = flowers;
+}
+function please() {
+  app.innerHTML = `<section class="step">
+    ${cat(true)}
+    <h1>AW PLEASE?</h1>
+    <p class="sub">I made this just for you</p>
+    <div class="btns"><button class="round" id="bk" aria-label="Go back">${back}</button></div></section>`;
+  bk.onclick = ask;
+}
+
+function rose(x, y, s, delay, lean) {
+  // stem from vase mouth (180,300) up to the head
+  const sx = 180 + lean * 0.25;
+  return `<g>
+    <path class="stem" style="animation-delay:${delay}s" d="M${sx} 305 Q${(sx + x) / 2 + lean * .3} ${(305 + y) / 2} ${x} ${y + 30 * s}" stroke="#4d8446" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <g transform="rotate(${-20 + lean * .2} ${(sx + x) / 2} ${(305 + y) / 2})"><use class="head" style="animation-delay:${delay + 0.5}s" href="#leaf" x="${(sx + x) / 2 - 34}" y="${(305 + y) / 2 - 2}" width="40" height="20"/></g>
+    <g transform="rotate(${24 + lean * .2} ${(sx + x) / 2} ${(305 + y) / 2})"><use class="head" style="animation-delay:${delay + 0.6}s" href="#leaf" x="${(sx + x) / 2 - 4}" y="${(305 + y) / 2 + 16}" width="36" height="18"/></g>
+    <use class="head" style="animation-delay:${delay + 0.8}s" href="#rose" x="${x - 50 * s}" y="${y - 50 * s}" width="${100 * s}" height="${100 * s}"/>
+  </g>`;
+}
+
+function flowers() {
+  app.innerHTML = `<section class="step">
+    <h2 class="script">Flowers for you</h2>
+    <p class="sub">Tap the letter for a surprise</p>
+    <div class="bouquet">
+      <svg class="flowers" viewBox="0 0 360 470" role="img" aria-label="A vase of red roses for ${HER}">
+        ${rose(108, 150, .95, 1.2, -60)}
+        ${rose(254, 150, .95, 1.5, 60)}
+        ${rose(150, 70, .9, 1.8, -20)}
+        ${rose(214, 76, .9, 2.0, 25)}
+        ${rose(180, 120, 1.15, 0.4, 0)}
+        <g>
+          <path d="M146 292h68c2 12 8 18 22 30 30 26 40 52 36 84-6 44-44 60-82 60s-76-16-82-60c-4-32 6-58 36-84 14-12 20-18 22-30z" fill="#c4182f"/>
+          <path d="M140 288h80v12h-80z" rx="4" fill="#9e1226"/>
+          <path d="M112 360c-8 26-2 54 18 70" stroke="#e8576c" stroke-width="6" fill="none" stroke-linecap="round" opacity=".5"/>
+          <text x="180" y="402" text-anchor="middle" font-family="Great Vibes, cursive" font-size="54" fill="#fff4f0">${HER}</text>
+        </g>
+      </svg>
+      <button class="env" id="env" aria-label="Open the letter">
+        <svg viewBox="0 0 120 84">
+          <rect x="2" y="2" width="116" height="80" rx="8" fill="#fbe3e7" stroke="#e7a3b0" stroke-width="2.5"/>
+          <path d="M4 8l56 40 56-40" fill="none" stroke="#e7a3b0" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M60 58c-9-8-16-13-16-20 0-5 4-8 8-8 3 0 6 2 8 5 2-3 5-5 8-5 4 0 8 3 8 8 0 7-7 12-16 20z" fill="#c4182f"/>
+        </svg>
+      </button>
+    </div></section>`;
+  env.onclick = letter;
+}
+
+function letter() {
+  app.innerHTML = `<section class="step letter">
+    <h2 class="script">${LETTER_TITLE}</h2>
+    ${LETTER.map((p, i) => `<p style="animation-delay:${0.4 + i * 0.9}s">${p}</p>`).join("")}
+    <p style="animation-delay:${0.4 + LETTER.length * 0.9}s">Yours truly,<br><span class="sign">${FROM}</span></p>
+    <button class="again" id="again">See the flowers again</button></section>`;
+  again.onclick = () => { document.querySelector(".garden")?.remove(); flowers(); };
+  garden();
+  petals();
+}
+
+// Roses and little flowers bloom in around the edges of the screen, behind the letter.
+function garden() {
+  document.querySelector(".garden")?.remove();
+  const g = document.createElement("div");
+  g.className = "garden";
+  g.setAttribute("aria-hidden", "true");
+  const colors = ["#e8576c", "#f7a6b6", "#b9a3f0", "#ffffff", "#f48aa0"];
+  // [left %, top %, size px, rotation]; edges only so the text stays readable
+  const spots = [[-4,-3,120,-20],[18,-5,80,15],[40,-6,70,-5],[62,-5,85,25],[84,-4,120,10],
+                 [-7,22,90,30],[93,24,95,-25],[-6,48,80,-10],[95,50,85,20],[-7,74,95,15],[93,76,90,-30],
+                 [-4,92,125,10],[20,95,85,-15],[42,96,75,20],[64,95,90,-10],[86,92,120,-20]];
+  g.innerHTML = spots.map(([x, y, s, r], i) => {
+    const d = (0.2 + i * 0.12).toFixed(2);
+    return `<svg class="bud" style="left:${x}%;top:${y}%;width:${s}px;animation-delay:${d}s;--r:${r}deg" viewBox="-60 -60 120 120">
+      <use href="#leaf" x="-58" y="10" width="44" height="22" transform="rotate(-25)"/>
+      <use href="#leaf" x="14" y="12" width="44" height="22" transform="rotate(25)"/>
+      <use href="#rose" x="-40" y="-40" width="80" height="80"/></svg>`;
+  }).join("") + Array.from({ length: 14 }, (_, i) => {
+    const edge = i % 2 ? 4 + Math.random() * 10 : 86 + Math.random() * 10;
+    const along = 8 + Math.random() * 84;
+    const [x, y] = i % 4 < 2 ? [edge, along] : [along, edge];
+    return `<svg class="bud" style="left:${x}%;top:${y}%;width:${22 + Math.random() * 14}px;animation-delay:${(1 + Math.random() * 2).toFixed(2)}s" viewBox="-15 -15 30 30">${flower(colors[i % colors.length])}</svg>`;
+  }).join("");
+  document.body.prepend(g);
+}
+
+function petals() {
+  for (let i = 0; i < 40; i++) {
+    const p = document.createElement("div");
+    p.className = "petal";
+    p.style.left = Math.random() * 100 + "vw";
+    p.style.setProperty("--dx", (Math.random() * 160 - 80) + "px");
+    p.style.animationDuration = 4 + Math.random() * 4 + "s";
+    p.style.animationDelay = Math.random() * 3 + "s";
+    p.style.background = Math.random() < .5 ? "#f6a9b6" : "#e8576c";
+    document.body.appendChild(p);
+    p.addEventListener("animationend", () => p.remove());
+  }
+}
+
+ask();
+</script>
+</body>
+</html>
