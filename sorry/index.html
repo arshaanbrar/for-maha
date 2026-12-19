@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I'm Sorry, Maha</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Great+Vibes&family=Quicksand:wght@500;600;700&display=swap">
+<style>
+/* Layout: one centered card. Sad cat + apology lines, then "forgive me?" with a No button that runs away. */
+:root {
+  --paper: #f3efea;
+  --ink: #3f3236;
+  --rose: #b3243b;
+  --rose-deep: #8e1a2d;
+  --muted: #8a6f75;
+  --display: "Alfa Slab One", Georgia, serif;
+  --script: "Great Vibes", "Brush Script MT", cursive;
+  --body: "Quicksand", system-ui, sans-serif;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' seed='7'/><feDiffuseLighting lighting-color='%23f6f2ed' surfaceScale='2.2'><feDistantLight azimuth='45' elevation='58'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+  background-size: 600px 600px;
+  color: var(--ink);
+  font-family: var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow: hidden;
+}
+[hidden] { display: none !important; }
+main { min-height: 100%; display: grid; place-items: center; padding-block: 24px; box-sizing: border-box; }
+.step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; max-width: 520px; width: 100%; animation: in .6s ease both; }
+@keyframes in { from { opacity: 0; transform: translateY(10px); } }
+.cat { width: min(180px, 50vw); height: auto; }
+.bob { animation: bob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bob { 50% { transform: translateY(-5px) rotate(-2deg); } }
+h1 { font-family: var(--display); font-weight: 400; color: var(--rose); font-size: clamp(30px, 8vw, 44px); margin: 4px 0 0; letter-spacing: .02em; text-wrap: balance; }
+.lines { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.lines li { font-size: 18px; font-weight: 600; animation: in .7s ease backwards; }
+.ask { font-family: var(--script); color: var(--rose); font-size: clamp(40px, 10vw, 54px); margin: 12px 0 0; line-height: 1; }
+.btns { position: relative; display: flex; gap: 16px; justify-content: center; align-items: center; min-height: 64px; margin-top: 6px; }
+.btn { border: 0; border-radius: 999px; font: 700 18px var(--body); padding: 12px 30px; cursor: pointer; transition: transform .2s; }
+.yes { background: var(--rose); color: #fff; box-shadow: 0 4px 0 var(--rose-deep); }
+.yes:active { transform: translateY(2px); }
+.no { background: #fff; color: var(--muted); box-shadow: 0 3px 0 #e2d4cf; }
+.no.loose { position: fixed; z-index: 5; transition: left .25s, top .25s; }
+.btn:focus-visible { outline: 3px solid #f6a9b6; outline-offset: 3px; }
+.tease { font-size: 14px; color: var(--muted); font-weight: 600; min-height: 1.3em; margin: 0; }
+.heart { position: fixed; bottom: -40px; font-size: 24px; pointer-events: none; animation: rise linear forwards; }
+@keyframes rise { to { transform: translate(var(--dx), -115vh) rotate(var(--rot)); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; }
+  .heart { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="step" id="sorry">
+    <svg class="cat" id="cat" viewBox="0 0 210 200" role="img" aria-label="A sad little cat"></svg>
+    <h1>I'M SORRY MAHA</h1>
+    <ul class="lines" id="lines"></ul>
+    <p class="ask">Forgive me?</p>
+    <div class="btns">
+      <button class="btn yes" id="yes">Yes 💕</button>
+      <button class="btn no" id="no">No</button>
+    </div>
+    <p class="tease" id="tease" aria-live="polite"></p>
+  </section>
+  <section class="step" id="yay" hidden>
+    <svg class="cat" id="cat2" viewBox="0 0 210 200" role="img" aria-label="A happy little cat"></svg>
+    <h1>YAYYY</h1>
+    <p class="ask">I love you, Maha</p>
+    <p class="lines" style="font-size:18px;font-weight:600">thank you for forgiving me 🥹 i'll do better, i promise</p>
+  </section>
+</main>
+
+<script>
+// Apology lines, shown one after another. Edit them here.
+const LINES = [
+  "i'm sorry for arguing with you",
+  "i hate when we fight",
+  "you mean everything to me",
+  "i'll do better, i promise",
+];
+// What shows each time she tries to tap No.
+const TEASES = ["nope, try again", "are you sure? 🥺", "pleaseee", "the other button 👉", "i'll keep asking", "come on maha 😭"];
+
+function cat(sad) {
+  const eyes = sad
+    ? `<path d="M74 104q8-7 16 0M120 104q8-7 16 0" stroke="#3a2a2e" stroke-width="4" fill="none" stroke-linecap="round"/>
+       <path d="M80 112q-3 8 0 12q3-4 0-12z" fill="#8fc7ef"/><path d="M130 112q-3 8 0 12q3-4 0-12z" fill="#8fc7ef"/>`
+    : `<ellipse cx="84" cy="104" rx="10" ry="12" fill="#2b1f22"/><ellipse cx="126" cy="104" rx="10" ry="12" fill="#2b1f22"/>
+       <circle cx="87" cy="99" r="3.6" fill="#fff"/><circle cx="129" cy="99" r="3.6" fill="#fff"/>
+       <path d="M40 70c-10-12 4-24 12-12 8-12 22 0 12 12l-12 12z" fill="#f48aa0"/><path d="M160 56c-8-10 3-19 10-10 7-9 18 0 10 10l-10 10z" fill="#f7a6b6"/>`;
+  const mouth = sad
+    ? `<path d="M98 124q7-5 14 0" stroke="#3a2a2e" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    : `<path d="M96 120q4.5 6 9 0q4.5 6 9 0" stroke="#3a2a2e" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  return `<g class="bob">
+    <ellipse cx="105" cy="186" rx="58" ry="7" fill="#3f3236" opacity=".08"/>
+    <path d="M62 78l-6-30 28 18zM148 78l6-30-28 18z" fill="#fff" stroke="#e9dcdc" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M63 70l-3-14 12 9zM147 70l3-14-12 9z" fill="#f6b8c3"/>
+    <path d="M105 64c-38 0-56 24-56 56 0 20 4 40 10 58q46 10 92 0c6-18 10-38 10-58 0-32-18-56-56-56z" fill="#fff" stroke="#e9dcdc" stroke-width="2.5"/>
+    <ellipse cx="68" cy="122" rx="12" ry="8" fill="#f9b3c0" opacity=".85"/><ellipse cx="142" cy="122" rx="12" ry="8" fill="#f9b3c0" opacity=".85"/>
+    ${eyes}${mouth}
+    <path d="M82 176q0-12 10-12M128 176q0-12-10-12" stroke="#e9dcdc" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>`;
+}
+document.getElementById("cat").innerHTML = cat(true);
+document.getElementById("cat2").innerHTML = cat(false);
+document.getElementById("lines").innerHTML = LINES.map((l, i) => `<li style="animation-delay:${0.3 + i * 0.7}s">${l}</li>`).join("");
+
+const yes = document.getElementById("yes"), no = document.getElementById("no"), tease = document.getElementById("tease");
+let tries = 0;
+
+// No jumps to a random spot on screen (kept fully visible), and Yes grows each time.
+function dodge(e) {
+  e.preventDefault();
+  tries++;
+  const r = no.getBoundingClientRect();
+  // Move it onto <body> first: the card's animation transform would make "fixed" relative to the card.
+  if (!no.classList.contains("loose")) { document.body.appendChild(no); no.style.left = r.left + "px"; no.style.top = r.top + "px"; no.classList.add("loose"); }
+  const pad = 16;
+  no.style.left = pad + Math.random() * (innerWidth - r.width - pad * 2) + "px";
+  no.style.top = pad + Math.random() * (innerHeight - r.height - pad * 2) + "px";
+  yes.style.transform = `scale(${Math.min(1 + tries * 0.15, 2)})`;
+  tease.textContent = TEASES[(tries - 1) % TEASES.length];
+}
+no.addEventListener("pointerdown", dodge);
+no.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") dodge(e); });
+no.addEventListener("click", dodge);
+
+yes.onclick = () => {
+  no.hidden = true;
+  document.getElementById("sorry").hidden = true;
+  document.getElementById("yay").hidden = false;
+  for (let i = 0; i < 36; i++) {
+    const h = document.createElement("div");
+    h.className = "heart";
+    h.textContent = ["💕", "❤️", "🌸", "💗", "🌹"][i % 5];
+    h.style.left = Math.random() * 100 + "vw";
+    h.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+    h.style.setProperty("--rot", (Math.random() * 90 - 45) + "deg");
+    h.style.animationDuration = 4 + Math.random() * 3 + "s";
+    h.style.animationDelay = Math.random() * 2 + "s";
+    document.body.appendChild(h);
+    h.addEventListener("animationend", () => h.remove());
+  }
+};
+</script>
+</body>
+</html>
