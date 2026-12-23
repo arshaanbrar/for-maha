@@ -150,7 +150,7 @@ input { background: var(--panel); border: 2px solid var(--line); border-radius: 
 
 <script>
 // Names and dares, encrypted with the passcode (salt 16 bytes, iv 12 bytes, AES-GCM). Built by _private/build.mjs.
-const BLOB = "LZuPol5zKY+4c4AhmAifA4CGBDPzTerdYrhTvTfjOJBVzYorVmUTUx8zEM14EEgRHtY8eYehlgDE3QjcIfYQ8pRg05KN6a7OgCzovvIpgygCwCeQ3fsd5D1hVOwZisi5rQgQhr55pKua0EB2OBnVVcUxoSB2mon3dXGZREvjnSIhXHgVUtf5X3e5H7OXupHBwLriOP8Xl48kmpf36pT20Uz5hcAcV0rI7XerhLzBNJX0oY5XpPbqPT20nO+GsdYEdzuXkcBcgmkeGsdELBltUNRoHh02CEZC9IOSR/EZEoptyffawcRpxSkkPd3rZXLLgM0sP+bD++cFocLhcoJ91GVFvrGScgWF6UVxv8xsd1s+syx6wDV4rF34O6K4wYwqwJZ2ebbB68ac8sK3Q3f6QuvpSO+x1IPi1eAOwTP7b4oZmKYI+Sz72+OPpoxPjNrT9Qpjl9xFTdnoxqgId9utEULy+bAgQ3Ya2u8TnxqP3Jq8DFg52PSX32tJA/X+tpqcy9Dxhk26IJxDmcrMbmYKRGonG3dCYYQOUBFoJkj/1NmPeaDk2PqCcMks85ritNjYy8340o7Zfzj0sdokzMTwkG27QYi1BEKe5463D9UkHKwGNwN0I3/tKxppmc3fj/iwCNosJghRKsPuO1fseDV8YR6rIGQ0ilKtHZlHcu/oXYAxmqFqqHnC75Zvw8NpblVxre2GJKo9cvKEpZ4QKElWRdbHnqbiaFyd8JQM/zABF/zlt2d6fajjwOt78R8rxnC87bqg85nWkwMd3u/sNCdonRHKPkcZhLkSLISBqn4Oapfc9iJn8GJte7S9kMtj6XOH1PhDhMymL83NAT9YjfaFH293Sxi67k5/c4ggrou7GiWMpwc1NUyIgLvq";
+const BLOB = "Yd8ZpNZJT6RYsULdp/r/QyANx3189OktfyEB9HlcgmvUzk/sx/XCKHdHTIcMGbZjFADcs/KCJWiob5nc+e5XRZPkuviJJ/2P1RHDWg09FyrJjOldnEO8Yz3Vq6vlEsRoP8byysr2phfpm0swZ7kCRyYitQdbKg5lZ21iSsYBMxjv0yGzJqNfO5VJUTdt1LeWOAjfvDTDaGEMcqVv9YMOdpUiA1VyEGmz9NgaxHorwyEZNtMd8ozVekTFwIF/xVZD8kcv066walxzrwZRFysXPNSoven70HdY7PdezyvZgA3z7XMHWn83VbVcDQQRkuowffKJ3pBRHWtl4at9TgVrKJiFzZEcpJAGXiurzWbgPodUCwiNscrohZ/eQ07T57bqqq2S9iNQFMliB+LfpoxVEZRFROKABE9FGNNFht4tK3cN8sobCHr/Ndy/Ke81ICG3f4iu+XtuTzv1kB9xDdDBIts679vlxvukMNsQ2UE/WMfrJnbBr9OOGJPZ4BNuU6YucSKPZWTt+sCYI7kK3zS0pmReskypK1qriaUcQIywWer8NFcRLAt5kHDuqR2deM/wxY/xXNx33OqPCK6k289L9JPtHp962olautZsSVMsXVfdiRDPeWckZvuatTTRRdBdTtC6j1UyFg2WUJKvMBeT5VdO6W91wRJz3gIyE9Yh3viRZUrcQuD//uh+2aWD9GEgHliTanPyh9CINKe2DnTd2OnDfHkCIm37M2EEQkipL6NRHXC0xzm4ERhwJsTIWrh2ApgS1QjVW47qjQXq3TYPiEam67PwhUSVUrSoDUYO9gIzb2F4Wi4CABcZ+v3SlEmxsinRrRz6VgGDiMgBIptuBtgzetOBZOEVKJLd0HFFyq3e0MMc3p5+jYY5";
 const $ = id => document.getElementById(id);
 const stage = $("stage");
 let NAMES, DARES; // DARES: 8 of {who: 0|1 (whose win), text, secs?}
@@ -165,6 +165,7 @@ async function enter(pass) {
   $("err").textContent = "";
   try { ({ names: NAMES, dares: DARES } = await unlock(pass)); }
   catch { $("pass").hidden = false; $("err").textContent = "Wrong passcode, try again"; return; }
+  try { localStorage.setItem("gamenight-key", pass); } catch {}
   $("code").value = "";
   $("lock").hidden = true; $("app").hidden = false;
   S.dare === null ? menu() : dareScreen();
@@ -229,7 +230,14 @@ const GAMES = [
 ];
 let current = 0;
 // The private link carries the passcode after the #, which browsers never send to the server.
-if (location.hash.length > 1) { $("pass").hidden = true; enter(location.hash.slice(1).replace(/%20/g, " ")); }
+// This browser then remembers it, so the plain link works here too.
+function autoEnter() {
+  let key = decodeURIComponent(location.hash.slice(1));
+  try { key ||= localStorage.getItem("gamenight-key"); } catch {}
+  if (key && $("app").hidden) { $("pass").hidden = true; enter(key); }
+}
+addEventListener("hashchange", autoEnter); // pasting the link into an open tab doesn't reload the page
+autoEnter();
 
 function menu() {
   clear();
