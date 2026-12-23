@@ -150,7 +150,7 @@ input { background: var(--panel); border: 2px solid var(--line); border-radius: 
 
 <script>
 // Names and dares, encrypted with the passcode (salt 16 bytes, iv 12 bytes, AES-GCM). Built by _private/build.mjs.
-const BLOB = "I3IEW1/AxhmN1YFRw8oPSHCkyCQ0aJZdufO0Y7oejSt8f+Ortbf1/AVlHznUS0J7vr4YmWha7Ku5UjDPgNFI5e+PlaWOBZtes5DnhB04g83itK42ijvYdzuwAVf5SilWPYBEIRlkCymrgRfLDGM3Q8ZbnpiADO5hqUEhOr/x5EBuUsbQsxAIjGpDVA2V9BzCPHS0gr9uh6Uday3Sey/oSejEX3ASXQcI5Q68hwo1dQ6G9WU8WYu+W3l3YsQo/wS5Nep6owftO9DcaPRXXKVFS03Mugb12NmwNxhdbQjib6fqIuc9hFQYZEkWTMvFc4/FJGdbxJjRlRTj4eUVmIZJvFTSf/3eVtuyXyHNjdmKd9Xka0+JUnVDJp60ziTPqI36EWRsf5Xa0FHddA83hymQKNMl2fJLfw7vD8GvYN/2BG13iEyvQHHXPMtTBCQIYnA8Dv53AbSfvAPwr/oVsmjBg1B5k660ZJT4r8H/42QFQFyY6AlWDtwDJ/GB0k/jQeFpAlufYxSMCL/MYpcr7DbktAefy8dtL+GJJDBrKOilLHU8pEAUcG+yP/HoD7V4rC1wXhfNwZzEtNYHw3MusO5mv85sPNzHmit/5W+GLc9rU/9IY+n8/IGzSFvDsB1dbpNG6hGGyaFucO4CHBxKbRXvGAqKSY6SbMT1YEnG+rhwkUf9sSLcvGO4q+oqJreWo23lS1EpveW4BYE0SxogMX0yjDOMWSEpAsp9jDa/k17I9Qvv9zP7dxp6qN++YDadMk/+/xUrLlbead/t3qQIWDDENY2hOPeiYlkgLGnuJNgMjoMdixEbDRlXgxhJVhfZvw/oONc7TQrwBZDYG10e0toK16f2RolQWw+No/T0prw0s2HhVnXRnmV06Xa5";
+const BLOB = "LZuPol5zKY+4c4AhmAifA4CGBDPzTerdYrhTvTfjOJBVzYorVmUTUx8zEM14EEgRHtY8eYehlgDE3QjcIfYQ8pRg05KN6a7OgCzovvIpgygCwCeQ3fsd5D1hVOwZisi5rQgQhr55pKua0EB2OBnVVcUxoSB2mon3dXGZREvjnSIhXHgVUtf5X3e5H7OXupHBwLriOP8Xl48kmpf36pT20Uz5hcAcV0rI7XerhLzBNJX0oY5XpPbqPT20nO+GsdYEdzuXkcBcgmkeGsdELBltUNRoHh02CEZC9IOSR/EZEoptyffawcRpxSkkPd3rZXLLgM0sP+bD++cFocLhcoJ91GVFvrGScgWF6UVxv8xsd1s+syx6wDV4rF34O6K4wYwqwJZ2ebbB68ac8sK3Q3f6QuvpSO+x1IPi1eAOwTP7b4oZmKYI+Sz72+OPpoxPjNrT9Qpjl9xFTdnoxqgId9utEULy+bAgQ3Ya2u8TnxqP3Jq8DFg52PSX32tJA/X+tpqcy9Dxhk26IJxDmcrMbmYKRGonG3dCYYQOUBFoJkj/1NmPeaDk2PqCcMks85ritNjYy8340o7Zfzj0sdokzMTwkG27QYi1BEKe5463D9UkHKwGNwN0I3/tKxppmc3fj/iwCNosJghRKsPuO1fseDV8YR6rIGQ0ilKtHZlHcu/oXYAxmqFqqHnC75Zvw8NpblVxre2GJKo9cvKEpZ4QKElWRdbHnqbiaFyd8JQM/zABF/zlt2d6fajjwOt78R8rxnC87bqg85nWkwMd3u/sNCdonRHKPkcZhLkSLISBqn4Oapfc9iJn8GJte7S9kMtj6XOH1PhDhMymL83NAT9YjfaFH293Sxi67k5/c4ggrou7GiWMpwc1NUyIgLvq";
 const $ = id => document.getElementById(id);
 const stage = $("stage");
 let NAMES, DARES; // DARES: 8 of {who: 0|1 (whose win), text, secs?}
@@ -161,15 +161,15 @@ async function unlock(pass) {
   const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: raw.slice(0, 16), iterations: 600000 }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(16, 28) }, key, raw.slice(28))));
 }
-$("pass").onsubmit = async e => {
-  e.preventDefault();
+async function enter(pass) {
   $("err").textContent = "";
-  try { ({ names: NAMES, dares: DARES } = await unlock($("code").value)); }
-  catch { $("err").textContent = "Wrong passcode, try again"; return; }
+  try { ({ names: NAMES, dares: DARES } = await unlock(pass)); }
+  catch { $("pass").hidden = false; $("err").textContent = "Wrong passcode, try again"; return; }
   $("code").value = "";
   $("lock").hidden = true; $("app").hidden = false;
   S.dare === null ? menu() : dareScreen();
-};
+}
+$("pass").onsubmit = e => { e.preventDefault(); enter($("code").value); };
 
 // Progress. Only numbers are saved, never the dares themselves.
 const fresh = () => ({ score: [0, 0], won: {}, done: [], dare: null, winner: 0 });
@@ -228,6 +228,8 @@ const GAMES = [
   { name: "Memory match", icon: `<rect x="7" y="12" width="28" height="38" rx="5"/><path d="M41 15l12 3a4 4 0 013 5l-7 28a4 4 0 01-5 3l-9-2"/><path d="M21 38c-11-7-7-15-2-13l2 3 2-3c5-2 9 6-2 13z"/>`, play: memory },
 ];
 let current = 0;
+// The private link carries the passcode after the #, which browsers never send to the server.
+if (location.hash.length > 1) { $("pass").hidden = true; enter(location.hash.slice(1).replace(/%20/g, " ")); }
 
 function menu() {
   clear();
