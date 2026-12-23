@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Game Night</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Figtree:wght@500;600;800&display=swap">
+<style>
+/* A card table for two: each player owns a side of the screen, games are played in the middle. */
+:root {
+  --bg: #210811; --panel: #30101c; --raise: #42182a; --line: #5d2a3e;
+  --cream: #fff1e2; --dim: #cfa5ae;
+  --p0: #ffb84d; --p1: #ff6f9f;
+  --display: "Yeseva One", Georgia, serif;
+  --body: "Figtree", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(70% 60% at 50% 0, #4a1428, transparent) no-repeat, var(--bg); color: var(--cream); font: 500 17px/1.45 var(--body); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; line-height: 1.08; text-wrap: balance; }
+p { margin: 0; }
+.c0 { --c: var(--p0); } .c1 { --c: var(--p1); }
+.btn { background: var(--cream); color: #35101d; font-weight: 800; padding: 13px 26px; border-radius: 12px; transition: transform .15s; }
+.btn:hover:not(:disabled) { transform: translateY(-2px); }
+.btn.quiet { background: var(--raise); color: var(--cream); font-weight: 600; }
+.btn:disabled { opacity: .4; }
+kbd { display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 10px; border-radius: 10px; background: var(--c, var(--cream)); color: #2b0c17; font: 800 20px var(--body); box-shadow: 0 4px 0 rgba(0,0,0,.4); }
+
+#lock { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
+#lock h1 { font-size: clamp(52px, 9vw, 96px); }
+#lock form { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+input { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 12px 16px; min-width: 280px; }
+.err { color: #ff9d9d; min-height: 1.5em; }
+
+#app { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(220px, 280px); gap: 28px; max-width: 1440px; min-height: 100vh; margin: auto; padding: 28px; }
+.side { background: var(--panel); border-radius: 22px; padding: 26px 22px; display: flex; flex-direction: column; gap: 6px; transition: background .3s, box-shadow .3s; }
+.side h2 { font-size: 32px; color: var(--c); overflow-wrap: anywhere; }
+.side .score { font: 400 92px/1 var(--display); font-variant-numeric: tabular-nums; }
+.side.on { background: var(--raise); box-shadow: 0 0 0 3px var(--c); }
+.side h3 { font: 600 15px var(--body); color: var(--dim); margin-top: 14px; }
+.side ul { list-style: none; margin: 0; padding: 0; }
+.side li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.35; }
+.side li.done { color: var(--dim); text-decoration: line-through; opacity: .65; }
+
+#mid { display: flex; flex-direction: column; min-width: 0; }
+#bar { display: flex; justify-content: space-between; align-items: center; min-height: 48px; color: var(--dim); }
+#bar button { color: var(--cream); font-weight: 600; padding: 8px 0; }
+#turn { text-align: center; font: 400 clamp(34px, 4.2vw, 58px)/1.1 var(--display); color: var(--c, var(--cream)); min-height: 1.1em; }
+#say { text-align: center; color: var(--dim); min-height: 1.5em; margin-top: 8px; }
+#stage { flex: 1; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 22px 0; min-height: 440px; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: min(760px, 100%); }
+#stage:has(.tiles) { place-content: center stretch; }
+.tile { aspect-ratio: 3/4; background: var(--cream); color: #35101d; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; font: 400 20px/1.1 var(--display); transition: transform .18s; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+.tile:nth-child(odd) { transform: rotate(-1.2deg); } .tile:nth-child(even) { transform: rotate(1.2deg); }
+.tile:hover:not(:disabled) { transform: translateY(-8px); }
+.tile svg { width: 62%; align-self: center; fill: none; stroke: #a31f45; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tile:disabled { background: var(--panel); color: var(--c); box-shadow: inset 0 0 0 2px var(--line); }
+.tile:disabled svg { stroke: var(--c); opacity: .55; }
+.tile small { font: 600 14px var(--body); }
+
+.ttt { display: grid; grid-template-columns: repeat(3, min(130px, 26vw)); gap: 10px; }
+.ttt button { aspect-ratio: 1; border-radius: 16px; background: var(--raise); font: 400 84px/1 var(--display); color: var(--c); }
+.ttt button:hover:not(:disabled) { background: var(--line); }
+.hit { box-shadow: 0 0 0 5px var(--cream); }
+.four { display: grid; grid-template-columns: repeat(7, min(72px, 11vw)); background: #7a1b38; padding: 12px; border-radius: 20px; }
+.four button { display: grid; gap: 9px; padding: 5px; border-radius: 12px; }
+.four button:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+.four i { aspect-ratio: 1; border-radius: 50%; background: var(--c, var(--bg)); }
+.four i.new { animation: drop .35s ease-in; }
+@keyframes drop { from { transform: translateY(var(--from)); } }
+
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: min(720px, 62vw); }
+.half { background: var(--panel); border-radius: 20px; padding: 26px 18px; text-align: center; display: grid; gap: 14px; justify-items: center; align-content: center; min-height: 230px; }
+.half h3 { color: var(--c); font-size: 26px; }
+.half .big { font: 400 54px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.keys { display: flex; gap: 14px; }
+.keys span { display: grid; gap: 8px; justify-items: center; font-size: 15px; color: var(--dim); }
+.light { width: min(720px, 62vw); height: 230px; border-radius: 24px; display: grid; place-items: center; font: 400 56px var(--display); background: #8d1433; }
+.light.go { background: #35c46b; color: #06250f; }
+.clock { font: 400 clamp(80px, 11vw, 150px)/1 var(--display); font-variant-numeric: tabular-nums; }
+
+.rope { position: relative; width: min(740px, 62vw); height: 90px; }
+.rope::before { content: ""; position: absolute; left: 0; right: 0; top: 39px; height: 12px; border-radius: 6px; background: repeating-linear-gradient(115deg, #dcb282 0 12px, #b98a57 12px 18px); }
+.rope::after { content: ""; position: absolute; left: 50%; top: 8px; height: 74px; border-left: 3px dashed var(--dim); }
+.rope b { position: absolute; top: 20px; left: 50%; width: 50px; height: 50px; margin-left: -25px; border-radius: 50%; background: var(--cream); z-index: 1; display: grid; place-items: center; font-size: 25px; transition: left .08s linear; }
+
+.mem { display: grid; grid-template-columns: repeat(6, min(96px, 9.5vw)); gap: 10px; }
+.mem button { aspect-ratio: 4/5; border-radius: 14px; font-size: 42px; background: #a31f45; box-shadow: inset 0 0 0 5px #7a1b38; }
+.mem button:hover:not(:disabled) { background: #bd2b54; }
+.mem .up { background: var(--cream); box-shadow: none; }
+.mem .got { background: var(--c); box-shadow: none; opacity: .75; }
+
+.hang { display: flex; gap: 36px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.hang svg { width: 190px; fill: none; stroke: var(--cream); stroke-width: 5; stroke-linecap: round; }
+.word { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; max-width: 520px; }
+.word span { min-width: 38px; height: 56px; border-bottom: 4px solid var(--c); text-align: center; font: 400 38px var(--display); }
+.word .gap { border: 0; min-width: 14px; }
+.abc { display: grid; grid-template-columns: repeat(9, 42px); gap: 7px; justify-content: center; }
+.abc button { height: 42px; border-radius: 9px; background: var(--raise); font-weight: 800; }
+.abc button:hover:not(:disabled) { background: var(--line); }
+.abc button:disabled { opacity: .25; }
+.set { display: grid; gap: 14px; justify-items: center; }
+
+.dare { width: min(640px, 92%); background: var(--cream); color: #35101d; border-radius: 24px; padding: 44px 38px; text-align: center; display: grid; gap: 22px; justify-items: center; animation: deal .5s cubic-bezier(.2,.9,.3,1.1) backwards; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+@keyframes deal { from { transform: translateY(60px) rotate(-7deg); opacity: 0; } }
+#stage:has(.dare) { place-content: center stretch; }
+.dare h2 { font-size: clamp(30px, 3.3vw, 44px); }
+.dare .btn { background: #a31f45; color: #fff; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.count { font: 400 72px/1 var(--display); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+  #app { grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
+  #mid { grid-column: 1 / -1; grid-row: 1; }
+  .duo, .light, .rope { width: 90vw; }
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  .abc { grid-template-columns: repeat(7, 42px); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="lock">
+  <h1>Game Night</h1>
+  <p>Eight games. Eight dares. All of them happen.</p>
+  <form id="pass">
+    <input id="code" type="password" aria-label="Passcode" placeholder="Passcode" autocomplete="off" autofocus>
+    <button class="btn">Let us in</button>
+  </form>
+  <p class="err" id="err" role="alert"></p>
+</main>
+
+<div id="app" hidden>
+  <aside class="side c0" id="s0"></aside>
+  <main id="mid">
+    <div id="bar"><button id="back">← Back to games</button><span id="prog"></span><button id="reset">Start over</button></div>
+    <h1 id="turn" aria-live="polite"></h1>
+    <p id="say" aria-live="polite"></p>
+    <div id="stage"></div>
+  </main>
+  <aside class="side c1" id="s1"></aside>
+</div>
+
+<script>
+// Names and dares, encrypted with the passcode (salt 16 bytes, iv 12 bytes, AES-GCM). Built by _private/build.mjs.
+const BLOB = "I3IEW1/AxhmN1YFRw8oPSHCkyCQ0aJZdufO0Y7oejSt8f+Ortbf1/AVlHznUS0J7vr4YmWha7Ku5UjDPgNFI5e+PlaWOBZtes5DnhB04g83itK42ijvYdzuwAVf5SilWPYBEIRlkCymrgRfLDGM3Q8ZbnpiADO5hqUEhOr/x5EBuUsbQsxAIjGpDVA2V9BzCPHS0gr9uh6Uday3Sey/oSejEX3ASXQcI5Q68hwo1dQ6G9WU8WYu+W3l3YsQo/wS5Nep6owftO9DcaPRXXKVFS03Mugb12NmwNxhdbQjib6fqIuc9hFQYZEkWTMvFc4/FJGdbxJjRlRTj4eUVmIZJvFTSf/3eVtuyXyHNjdmKd9Xka0+JUnVDJp60ziTPqI36EWRsf5Xa0FHddA83hymQKNMl2fJLfw7vD8GvYN/2BG13iEyvQHHXPMtTBCQIYnA8Dv53AbSfvAPwr/oVsmjBg1B5k660ZJT4r8H/42QFQFyY6AlWDtwDJ/GB0k/jQeFpAlufYxSMCL/MYpcr7DbktAefy8dtL+GJJDBrKOilLHU8pEAUcG+yP/HoD7V4rC1wXhfNwZzEtNYHw3MusO5mv85sPNzHmit/5W+GLc9rU/9IY+n8/IGzSFvDsB1dbpNG6hGGyaFucO4CHBxKbRXvGAqKSY6SbMT1YEnG+rhwkUf9sSLcvGO4q+oqJreWo23lS1EpveW4BYE0SxogMX0yjDOMWSEpAsp9jDa/k17I9Qvv9zP7dxp6qN++YDadMk/+/xUrLlbead/t3qQIWDDENY2hOPeiYlkgLGnuJNgMjoMdixEbDRlXgxhJVhfZvw/oONc7TQrwBZDYG10e0toK16f2RolQWw+No/T0prw0s2HhVnXRnmV06Xa5";
+const $ = id => document.getElementById(id);
+const stage = $("stage");
+let NAMES, DARES; // DARES: 8 of {who: 0|1 (whose win), text, secs?}
+
+async function unlock(pass) {
+  const raw = Uint8Array.from(atob(BLOB), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass.trim().toLowerCase().replace(/[\s-]+/g, " ")), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: raw.slice(0, 16), iterations: 600000 }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(16, 28) }, key, raw.slice(28))));
+}
+$("pass").onsubmit = async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  try { ({ names: NAMES, dares: DARES } = await unlock($("code").value)); }
+  catch { $("err").textContent = "Wrong passcode, try again"; return; }
+  $("code").value = "";
+  $("lock").hidden = true; $("app").hidden = false;
+  S.dare === null ? menu() : dareScreen();
+};
+
+// Progress. Only numbers are saved, never the dares themselves.
+const fresh = () => ({ score: [0, 0], won: {}, done: [], dare: null, winner: 0 });
+let S = fresh();
+try { S = { ...S, ...JSON.parse(localStorage.getItem("gamenight")) }; } catch {}
+const save = () => { try { localStorage.setItem("gamenight", JSON.stringify(S)); } catch {} };
+
+// Everything a game starts (timers, keys) is cleared when it ends or you leave.
+let timers = [], onKey = null, starter = 0;
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+const every = (f, ms) => timers.push(setInterval(f, ms));
+const clear = () => { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; onKey = null; stage.onclick = null; };
+addEventListener("keydown", e => { if (onKey && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) onKey(e.key.toLowerCase(), e); });
+const rnd = n => Math.floor(Math.random() * n);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function side(active) {
+  for (const p of [0, 1]) {
+    $("s" + p).classList.toggle("on", active === p);
+    $("s" + p).innerHTML = `<h2>${NAMES[p]}</h2><div class="score" aria-label="Games won">${S.score[p]}</div><h3>When ${NAMES[p]} wins</h3><ul>` +
+      DARES.map((d, i) => d.who === p ? `<li class="${S.done.includes(i) ? "done" : ""}">${d.text}</li>` : "").join("") + `</ul>`;
+  }
+  const n = Object.keys(S.won).length;
+  $("prog").textContent = `${n} of 8 games played`;
+}
+function head(text, p, note = "") {
+  $("turn").textContent = text; $("turn").className = p === undefined ? "" : "c" + p;
+  $("say").textContent = note;
+  side(p);
+}
+const turn = (p, note) => head(`${NAMES[p]}'s Turn`, p, note);
+const duo = f => `<div class="duo">${[0, 1].map(p => `<div class="half c${p}"><h3>${NAMES[p]}</h3>${f(p)}</div>`).join("")}</div>`;
+
+// First run of n equal, non-null cells in a w-by-h board, or null.
+function line(b, w, h, n) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+    const ex = x + dx * (n - 1), ey = y + dy * (n - 1);
+    if (b[y * w + x] == null || ex < 0 || ex >= w || ey >= h) continue;
+    const cells = Array.from({ length: n }, (_, i) => (y + dy * i) * w + x + dx * i);
+    if (cells.every(c => b[c] === b[cells[0]])) return cells;
+  }
+  return null;
+}
+console.assert(line([1, 0, null, 0, 1, null, null, null, 1], 3, 3, 3)?.join() === "0,4,8", "diagonal wins");
+console.assert(line([null, null, 1, 1, null, null, null, null, null], 3, 3, 3) === null, "a row does not wrap");
+
+const icon = d => `<svg viewBox="0 0 64 64" aria-hidden="true">${d}</svg>`;
+const GAMES = [
+  { name: "Tic tac toe", icon: `<path d="M23 6v52M41 6v52M6 23h52M6 41h52M9 9l9 9M18 9l-9 9"/><circle cx="32" cy="32" r="5"/>`, play: ticTacToe },
+  { name: "Four in a row", icon: `<rect x="5" y="9" width="54" height="46" rx="6"/><circle cx="18" cy="22" r="5"/><circle cx="32" cy="22" r="5"/><circle cx="46" cy="22" r="5"/><circle cx="18" cy="42" r="5"/><circle cx="32" cy="42" r="5"/><circle cx="46" cy="42" r="5"/>`, play: fourInARow },
+  { name: "Rock paper scissors", icon: `<circle cx="16" cy="48" r="8"/><circle cx="48" cy="48" r="8"/><path d="M21 42L45 8M43 42L19 8"/>`, play: rps },
+  { name: "Reaction tap", icon: `<path d="M36 5L14 36h16l-3 23 23-33H33z"/>`, play: reaction },
+  { name: "Hangman", icon: `<path d="M8 58h28M16 58V6h28v9"/><circle cx="44" cy="22" r="7"/><path d="M44 29v16M44 34l-8 6M44 34l8 6M44 45l-7 9M44 45l7 9"/>`, play: hangman },
+  { name: "Stop the timer", icon: `<circle cx="32" cy="36" r="21"/><path d="M32 36V23M26 6h12M32 6v9M49 17l4-4"/>`, play: stopTimer },
+  { name: "Tug of war", icon: `<path d="M4 32h56M14 24l-9 8 9 8M50 24l9 8-9 8"/><path d="M32 42c-14-9-9-19-3-16 2 1 3 3 3 3s1-2 3-3c6-3 11 7-3 16z"/>`, play: tug },
+  { name: "Memory match", icon: `<rect x="7" y="12" width="28" height="38" rx="5"/><path d="M41 15l12 3a4 4 0 013 5l-7 28a4 4 0 01-5 3l-9-2"/><path d="M21 38c-11-7-7-15-2-13l2 3 2-3c5-2 9 6-2 13z"/>`, play: memory },
+];
+let current = 0;
+
+function menu() {
+  clear();
+  $("back").style.visibility = "hidden";
+  const n = Object.keys(S.won).length;
+  if (n === 8) {
+    const [a, b] = S.score;
+    a === b ? head("It's a tie!", undefined, "4 to 4. All eight dares done.") : head(`${NAMES[+(b > a)]} wins the night`, +(b > a), `${Math.max(a, b)} games to ${Math.min(a, b)}. All eight dares done.`);
+    stage.innerHTML = `<button class="btn" id="again">Play another night</button>`;
+    $("again").onclick = () => { S = fresh(); save(); menu(); };
+    return;
+  }
+  head(n ? "Pick the next game" : "Pick a game", undefined, n ? "" : "Win a game, get a dare from your list.");
+  stage.innerHTML = `<div class="tiles">${GAMES.map((g, i) => {
+    const w = S.won[i];
+    return `<button class="tile ${w === undefined ? "" : "c" + w}" data-i="${i}" ${w === undefined ? "" : "disabled"}><span>${g.name}</span>${icon(g.icon)}<small>${w === undefined ? "&nbsp;" : NAMES[w] + " won"}</small></button>`;
+  }).join("")}</div>`;
+  stage.onclick = e => { const t = e.target.closest(".tile"); if (t && !t.disabled) { current = +t.dataset.i; starter = n % 2; start(); } };
+}
+function start() { clear(); $("back").style.visibility = ""; document.activeElement?.blur(); GAMES[current].play(starter); }
+$("back").onclick = menu;
+$("reset").onclick = () => { if (confirm("Start over? This clears the score and every finished dare.")) { S = fresh(); save(); menu(); } };
+
+function tie(note = "Nobody wins, so go again.") {
+  clear(); head("Tie!", undefined, note);
+  starter = 1 - starter; later(start, 2200);
+}
+function win(p, wait = 1500) {
+  clear(); head(`${NAMES[p]} wins!`, p);
+  later(() => {
+    S.score[p]++; S.won[current] = p; S.winner = p;
+    S.dare = draw(p); save(); dareScreen();
+  }, wait);
+}
+
+// The winner's own list first. Once it is used up, anything left on the other list.
+function pool(p, not) {
+  const left = DARES.map((_, i) => i).filter(i => !S.done.includes(i) && i !== not);
+  const own = left.filter(i => DARES[i].who === p);
+  return own.length ? own : left;
+}
+function draw(p, not) { const from = pool(p, not); return from[rnd(from.length)]; }
+
+function dareScreen() {
+  clear();
+  $("back").style.visibility = "hidden";
+  const d = DARES[S.dare], p = S.winner;
+  head(`${NAMES[p]} won!`, p, d.who === p ? "Here's the dare." : "This one's random from what's left.");
+  const next = () => { S.done.push(S.dare); S.dare = null; save(); menu(); };
+  stage.innerHTML = `<div class="dare"><h2>${d.text}</h2>${d.secs ? `<div class="count" id="count">1:00</div><button class="btn" id="go">Start the timer</button>` : ""}</div>
+    <div class="row"><button class="btn" id="did">Done, next game</button><button class="btn quiet" id="swap">Save for later</button><button class="btn quiet" id="skip">Skip it</button></div>`;
+  $("did").onclick = $("skip").onclick = next;
+  $("swap").disabled = !pool(p, S.dare).length;
+  $("swap").onclick = () => { S.dare = draw(p, S.dare); save(); dareScreen(); };
+  if (d.secs) $("go").onclick = () => {
+    clear(); beep(); // also unlocks sound for the end beep
+    const end = Date.now() + d.secs * 1000;
+    $("go").disabled = true;
+    every(() => {
+      const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      $("count").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      if (!s) { clear(); beep(3); $("count").textContent = "Time!"; $("go").disabled = false; $("go").textContent = "Go again"; }
+    }, 200);
+  };
+}
+let audio;
+function beep(times = 1) {
+  try {
+    audio ??= new AudioContext();
+    for (let i = 0; i < times; i++) {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .35;
+      o.frequency.value = 660; g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + .3);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .3);
+    }
+  } catch {}
+}
+
+// ---------- games ----------
+function ticTacToe(p) {
+  const b = Array(9).fill(null);
+  const show = (hit = []) => stage.innerHTML = `<div class="ttt">${b.map((v, i) => `<button data-i="${i}" aria-label="Square ${i + 1}${v === null ? "" : v ? ", O" : ", X"}" class="${v === null ? "" : "c" + v} ${hit.includes(i) ? "hit" : ""}" ${v === null && !hit.length ? "" : "disabled"}>${v === null ? "" : v ? "O" : "X"}</button>`).join("")}</div>`;
+  show(); turn(p);
+  stage.onclick = e => {
+    const i = e.target.closest("[data-i]")?.dataset.i;
+    if (i === undefined || b[i] !== null) return;
+    b[i] = p;
+    const hit = line(b, 3, 3, 3);
+    show(hit || []);
+    if (hit) return win(p);
+    if (!b.includes(null)) return tie();
+    turn(p = 1 - p);
+  };
+}
+
+function fourInARow(p) {
+  const b = Array(42).fill(null);
+  const show = (last, hit = []) => stage.innerHTML = `<div class="four">${[0, 1, 2, 3, 4, 5, 6].map(x => `<button data-i="${x}" aria-label="Column ${x + 1}" ${b[x] !== null || hit.length ? "disabled" : ""}>${[0, 1, 2, 3, 4, 5].map(y => { const c = y * 7 + x; return `<i class="${b[c] === null ? "" : "c" + b[c]} ${c === last ? "new" : ""} ${hit.includes(c) ? "hit" : ""}" style="--from:${-(y + 1) * 72}px"></i>`; }).join("")}</button>`).join("")}</div>`;
+  show(); turn(p, "Click a column to drop your piece.");
+  stage.onclick = e => {
+    const x = e.target.closest("[data-i]")?.dataset.i;
+    if (x === undefined) return;
+    let y = 5; while (y >= 0 && b[y * 7 + +x] !== null) y--;
+    if (y < 0) return;
+    const c = y * 7 + +x; b[c] = p;
+    const hit = line(b, 7, 6, 4);
+    show(c, hit || []);
+    if (hit) return win(p);
+    if (!b.includes(null)) return tie();
+    turn(p = 1 - p);
+  };
+}
+
+function rps() {
+  const HAND = ["✊", "✋", "✌️"], NAME = ["Rock", "Paper", "Scissors"], KEYS = [["a", "s", "d"], ["j", "k", "l"]], pts = [0, 0];
+  const round = () => {
+    const pick = [null, null];
+    head("Pick at the same time", undefined, "First to 3. Your pick stays hidden until you've both gone.");
+    const show = () => stage.innerHTML = duo(p => `<div class="big">${pts[p]}</div>${pick[p] === null ? `<div class="keys">${KEYS[p].map((k, i) => `<span><kbd>${k.toUpperCase()}</kbd>${NAME[i]}</span>`).join("")}</div>` : `<p>Locked in</p>`}`);
+    show();
+    onKey = k => {
+      for (const p of [0, 1]) if (pick[p] === null && KEYS[p].includes(k)) { pick[p] = KEYS[p].indexOf(k); show(); }
+      if (pick.includes(null)) return;
+      onKey = null;
+      const r = (pick[0] - pick[1] + 3) % 3, w = r === 0 ? null : r === 1 ? 0 : 1;
+      if (w !== null) pts[w]++;
+      stage.innerHTML = duo(p => `<div class="big">${HAND[pick[p]]}</div><p>${NAME[pick[p]]}</p><p>${pts[p]} of 3</p>`);
+      if (w !== null && pts[w] === 3) return win(w, 2200);
+      w === null ? head("Same thing!", undefined, "Nobody gets a point.") : head(`${NAMES[w]} gets the point`, w);
+      later(round, 2000);
+    };
+  };
+  round();
+}
+
+function reaction() {
+  const pts = [0, 0];
+  const show = (go, text) => stage.innerHTML = `<div class="light ${go ? "go" : ""}">${text}</div>` + duo(p => `<kbd>${"AL"[p]}</kbd><div class="big">${pts[p]} of 3</div>`);
+  const round = () => {
+    let go = false;
+    head("Wait for green", undefined, "First to hit their key gets the point. Too early and the other one gets it.");
+    show(false, "Wait...");
+    later(() => { go = true; show(true, "GO!"); }, 1500 + rnd(3500));
+    onKey = k => {
+      const p = "al".indexOf(k); if (p < 0) return;
+      const w = go ? p : 1 - p;
+      clear(); pts[w]++;
+      show(go, go ? NAMES[p] + "!" : "Too early!");
+      if (pts[w] === 3) return win(w);
+      head(go ? `${NAMES[w]} was faster` : `${NAMES[p]} jumped the gun`, w);
+      later(round, 1900);
+    };
+  };
+  round();
+}
+
+function hangman(first) {
+  const MAX = 6, wrong = [0, 0];
+  const PARTS = [`<circle cx="130" cy="58" r="17"/>`, `<path d="M130 75v52"/>`, `<path d="M130 88l-24 20"/>`, `<path d="M130 88l24 20"/>`, `<path d="M130 127l-21 32"/>`, `<path d="M130 127l21 32"/>`];
+  const setWord = (setter, second) => {
+    onKey = null;
+    const g = 1 - setter;
+    turn(setter, `Type a word for ${NAMES[g]} to guess. ${NAMES[g]}, look away!`);
+    stage.innerHTML = `<form class="set"><input id="w" aria-label="Secret word" maxlength="24" autocomplete="off" spellcheck="false"><p class="err" id="werr" role="alert"></p><button class="btn">Hide it and start</button></form>`;
+    $("w").focus();
+    stage.querySelector("form").onsubmit = e => {
+      e.preventDefault();
+      const w = $("w").value.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!/^[a-z ]{2,24}$/.test(w)) { $("werr").textContent = "Letters and spaces only, at least 2 letters."; return; }
+      guess(g, w, second);
+    };
+  };
+  const guess = (g, word, second) => {
+    const used = new Set();
+    let over = false;
+    const show = () => stage.innerHTML = `<div class="hang c${g}"><svg viewBox="0 0 170 190" role="img" aria-label="${wrong[g]} of ${MAX} wrong"><path d="M10 182h90M40 182V12h90v28"/>${PARTS.slice(0, wrong[g]).join("")}</svg>
+      <div class="word">${[...word].map(c => c === " " ? `<span class="gap"></span>` : `<span>${used.has(c) || over ? c.toUpperCase() : ""}</span>`).join("")}</div></div>
+      <div class="abc">${[..."abcdefghijklmnopqrstuvwxyz"].map(c => `<button data-c="${c}" ${used.has(c) || over ? "disabled" : ""}>${c.toUpperCase()}</button>`).join("")}</div>`;
+    const note = () => `${MAX - wrong[g]} wrong guesses left`;
+    const letter = c => {
+      if (over || !/^[a-z]$/.test(c || "") || used.has(c)) return;
+      used.add(c);
+      if (!word.includes(c)) wrong[g]++;
+      const got = [...word].every(x => x === " " || used.has(x));
+      over = got || wrong[g] >= MAX;
+      show(); turn(g, note());
+      if (!over) return;
+      onKey = null; stage.onclick = null;
+      head(got ? `${NAMES[g]} got it!` : "Hanged!", g, `${wrong[g]} wrong ${wrong[g] === 1 ? "guess" : "guesses"}`);
+      later(() => {
+        if (!second) return setWord(g, true);
+        wrong[0] === wrong[1] ? tie("Same number of wrong guesses, so go again.") : win(+(wrong[1] < wrong[0]));
+      }, 2400);
+    };
+    show(); turn(g, note());
+    onKey = letter;
+    stage.onclick = e => letter(e.target.closest("[data-c]")?.dataset.c);
+  };
+  setWord(first, false);
+}
+
+function stopTimer() {
+  const t = [null, null];
+  let t0 = 0;
+  head("Stop at 10.00", undefined, "The clock hides after 3 seconds. Hit your key when you think it's at 10.");
+  const halves = f => duo(p => `<kbd>${"AL"[p]}</kbd><div class="big">${f(p)}</div>`);
+  stage.innerHTML = `<div class="clock" id="clock">0.00</div>${halves(() => "&nbsp;")}<button class="btn" id="go">Start the clock</button>`;
+  const finish = () => {
+    clear();
+    const off = t.map(x => x === null ? Infinity : Math.abs(Math.round(x / 10) - 1000));
+    stage.innerHTML = `<div class="clock">10.00</div>${halves(p => t[p] === null ? "Never" : (t[p] / 1000).toFixed(2))}`;
+    off[0] === off[1] ? tie("Exactly as close as each other. Go again.") : win(+(off[1] < off[0]), 3000);
+  };
+  $("go").onclick = () => {
+    t0 = performance.now(); $("go").remove();
+    every(() => {
+      const ms = performance.now() - t0;
+      $("clock").textContent = ms < 3000 ? (ms / 1000).toFixed(2) : "?";
+      if (ms > 20000) finish();
+    }, 30);
+    onKey = k => {
+      const p = "al".indexOf(k); if (p < 0 || t[p] !== null) return;
+      t[p] = performance.now() - t0;
+      stage.querySelectorAll(".big")[p].textContent = "Stopped";
+      if (!t.includes(null)) finish();
+    };
+  };
+}
+
+function tug() {
+  const NEED = 20;
+  let pos = 0, n = 3;
+  head("Get ready", undefined, "Mash your key to pull the heart to your side.");
+  stage.innerHTML = `<div class="clock" id="clock">3</div><div class="rope"><b id="knot">❤️</b></div>${duo(p => `<kbd>${"AL"[p]}</kbd>`)}`;
+  const go = () => {
+    clear(); head("Pull!", undefined, "Most pulled after 20 seconds wins, if nobody gets there first.");
+    const end = Date.now() + 20000;
+    every(() => {
+      const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      $("clock").textContent = s;
+      if (!s) pos === 0 ? tie("Dead even. Go again.") : win(+(pos > 0));
+    }, 100);
+    onKey = k => {
+      const p = "al".indexOf(k); if (p < 0) return;
+      pos += p ? 1 : -1;
+      $("knot").style.left = 50 + pos / NEED * 46 + "%";
+      if (Math.abs(pos) >= NEED) win(p);
+    };
+  };
+  every(() => { n--; n ? $("clock").textContent = n : go(); }, 900);
+}
+
+function memory(p) {
+  // 9 pairs, so it can't end in a tie.
+  const cards = shuffle([..."🍒🍑🔥💋😈🍓🌹🍯🖤"].flatMap(x => [x, x])), got = Array(18).fill(null), pts = [0, 0];
+  let up = [];
+  const show = () => stage.innerHTML = `<div class="mem">${cards.map((c, i) => { const open = up.includes(i) || got[i] !== null; return `<button data-i="${i}" aria-label="Card ${i + 1}${open ? " " + c : ""}" class="${got[i] !== null ? "got c" + got[i] : up.includes(i) ? "up" : ""}" ${open ? "disabled" : ""}>${open ? c : ""}</button>`; }).join("")}</div>`;
+  const note = () => `Pairs: ${NAMES[0]} ${pts[0]}, ${NAMES[1]} ${pts[1]}`;
+  show(); turn(p, "Find a pair and you go again.");
+  stage.onclick = e => {
+    const i = e.target.closest("[data-i]")?.dataset.i;
+    if (i === undefined || up.length === 2 || up.includes(+i) || got[i] !== null) return;
+    up.push(+i);
+    if (up.length < 2) return show();
+    const [a, b] = up;
+    if (cards[a] === cards[b]) {
+      got[a] = got[b] = p; pts[p]++; up = []; show(); turn(p, note());
+      if (pts[p] === 5) win(p);
+      return;
+    }
+    show();
+    later(() => { up = []; show(); turn(p = 1 - p, note()); }, 1100);
+  };
+}
+</script>
+</body>
+</html>
