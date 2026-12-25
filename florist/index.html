@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For the Florist</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
+<style>
+/* Poster colors, one per flower. The flower itself is ~40k dots drawn in WebGL that re-form on every tap. */
+html, body { height: 100%; margin: 0; }
+body { background: #17101f; color: #ffe9d6; overflow: hidden; transition: background-color 1.2s, color 1.2s; font-family: "Dela Gothic One", "Arial Black", sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+#tap { position: fixed; inset: 0; width: 100%; border: 0; padding: 0 20px max(30px, env(safe-area-inset-bottom)); background: none; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; -webkit-tap-highlight-color: transparent; }
+#tap:focus-visible { outline: 4px solid currentColor; outline-offset: -10px; }
+#line { font-size: clamp(32px, min(8.6vw, 8.4vh), 84px); line-height: 1.06; max-width: 15em; text-wrap: balance; }
+#line span { display: inline-block; animation: pop .6s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+@keyframes pop { from { opacity: 0; transform: translateY(.7em) rotate(6deg); } }
+#hint { font-size: clamp(18px, 2.4vw, 28px); min-height: 1.4em; }
+@media (prefers-reduced-motion: reduce) { #line span { animation: none; } body { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<button id="tap"><span id="line" aria-live="polite"></span><span id="hint"></span></button>
+
+<script>
+const N = 42000, { sin, cos, PI, random, sqrt, exp, abs, min, max, floor } = Math;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const dim = (c, k) => c.map(v => v * k);
+
+// Each flower is a function returning one random dot: [x, y, z, [r, g, b]]. Up is +y, bloom centre near 0.
+const GREEN = hex("#2f8f4e"), LIME = hex("#7cc95a");
+function stem(len = 1.9) {
+  if (random() < .45) { // two leaves
+    const k = random() < .5 ? 1 : -1, t = random(), s = random() * 2 - 1, w = .17 * sin(PI * t) * s;
+    return [k * (.03 + t * .62), -len * (k > 0 ? .5 : .68) + t * .42 - t * t * .18 + abs(w) * .4, w, dim(mix(GREEN, LIME, t), abs(s) < .08 ? .7 : 1)];
+  }
+  const t = random(), a = random() * 2 * PI;
+  return [.032 * cos(a), -t * len, .032 * sin(a), dim(GREEN, .75 + .3 * cos(a))];
+}
+// A petal that leaves the centre at angle a0 and curls to a1 by its tip.
+function petal(ang, r0, len, wid, a0, a1, cup, t, s) {
+  const a = a0 + (a1 - a0) * t, shape = sin(PI * t ** .75) ** .7, w = wid * shape * s;
+  const r = r0 + len * (sin(a) - sin(a0)) / (a1 - a0), h = len * (cos(a0) - cos(a)) / (a1 - a0) + cup * s * s * shape;
+  return [r * cos(ang) - w * sin(ang), h, r * sin(ang) + w * cos(ang)];
+}
+// Rose: the well-known parametric rose surface (one long spiral sheet with petal cuts).
+function roseHead(dark = "#8c0726", light = "#ff3d64") {
+  const th = -2 * PI + 17 * PI * random() ** 1.25, x = sqrt(random());
+  const phi = PI / 2 * exp(-th / (8 * PI)), cut = 1 - (((3.6 * th) % (2 * PI)) + 2 * PI) % (2 * PI) / PI;
+  const X = 1 - .5 * (1.25 * cut * cut - .25) ** 2, y = 1.95653 * x * x * (1.27689 * x - 1) ** 2 * sin(phi);
+  const r = X * (x * sin(phi) + y * cos(phi));
+  return [r * sin(th), X * (x * cos(phi) - y * sin(phi)) - .15, r * cos(th), dim(mix(hex(dark), hex(light), x ** 5), .75 + .4 * X * x)];
+}
+function sunHead() {
+  if (random() < .36) {
+    const r = .47 * sqrt(random()), a = random() * 2 * PI;
+    return [r * cos(a), .1 - r * r * .35 + random() * .04, r * sin(a), mix(hex("#2b1208"), hex("#b5651d"), (r / .47) ** 3 * random())];
+  }
+  const ring = +(random() < .5), k = floor(random() * 17), t = random(), s = random() * 2 - 1;
+  return [...petal((k + ring / 2) / 17 * 2 * PI, .4, .72 - ring * .06, .125, .25 + ring * .25, -.15 + ring * .2, .05, t, s), dim(mix(hex("#ff9500"), hex("#ffe138"), t), abs(s) < .07 ? .85 : 1)];
+}
+function lotusHead() {
+  if (random() < .07) { const a = random() * 2 * PI, r = .17 * sqrt(random()); return [r * cos(a), .1 + random() * .2, r * sin(a), hex("#ffd23f")]; }
+  const ring = [0, 0, 0, 1, 1, 2][floor(random() * 6)], n = 9 - ring, k = floor(random() * n), t = random(), s = random() * 2 - 1;
+  return [...petal((k + ring / 2) / n * 2 * PI, .08, 1.12 - ring * .13, .27, [.05, .45, .85][ring], [.75, 1.25, 1.65][ring], .13, t, s), dim(mix(hex("#fff3f7"), hex("#ff4f9a"), t ** 1.6), abs(s) < .04 ? .9 : 1)];
+}
+const tip = ([x, y, z, c], a, up = 0) => [x, y * cos(a) - z * sin(a) + up, y * sin(a) + z * cos(a), c]; // lean the bloom toward the viewer
+
+// Bouquet: blooms spread over a dome, stems gathered below, tied with a ribbon.
+const BLOOMS = Array.from({ length: 23 }, (_, i) => {
+  const y = 1 - i / 23 * .95, r = sqrt(max(0, 1 - y * y)), a = i * 2.39996;
+  return { n: [r * cos(a), y, r * sin(a)], head: [() => roseHead(), sunHead, lotusHead, () => roseHead("#b35a00", "#ffc37a"), () => roseHead("#5b1fa6", "#c58bff"), () => roseHead(), lotusHead][i % 7], size: i % 7 === 1 ? .42 : .38 };
+});
+function bouquet() {
+  const u = random(), b = BLOOMS[floor(random() * BLOOMS.length)], [nx, ny, nz] = b.n;
+  if (u < .82) {
+    const [x, y, z, c] = b.head(), k = b.size;
+    const l = sqrt(nx * nx + ny * ny) || 1, U = [ny / l, -nx / l, 0], V = [U[1] * nz, -U[0] * nz, U[0] * ny - U[1] * nx]; // a frame around the dome normal
+    return [0, 1, 2].map(i => b.n[i] * [.95, .72, .95][i] + k * (x * U[i] + y * b.n[i] + z * V[i])).concat([c]);
+  }
+  if (u < .95) { // stems: from each bloom, through the tie, flaring out again
+    const t = random() * 1.9, w = t < 1 ? 1 - t * .88 : .12 + (t - 1) * .32;
+    return [nx * .85 * w + random() * .03, ny * .6 * max(0, 1 - t) - t * .95, nz * .85 * w + random() * .03, dim(mix(GREEN, LIME, random()), .8)];
+  }
+  const a = random() * 2 * PI;
+  if (random() < .5) return [.17 * cos(a), -.95 + random() * .16, .17 * sin(a), dim(hex("#ff3d64"), .85 + .2 * sin(a))];
+  const k = random() < .5 ? 1 : -1, q = random() * PI; // bow
+  return [k * sin(q) * .34 + (random() - .5) * .03, -.87 + sin(2 * q) * .15 + (random() - .5) * .03, .19 + random() * .06, hex("#ff3d64")];
+}
+function seeds() {
+  const r = .25 + 2.6 * random() ** .7, a = r * 2.4 + floor(random() * 3) * 2 * PI / 3 + (random() - .5) * .9;
+  return [r * cos(a), (random() - .5) * .35 / r + .1, r * sin(a), [hex("#ff3d64"), hex("#ffd23f"), hex("#c58bff"), hex("#7cc95a"), hex("#fff3f7")][floor(random() * 5)]];
+}
+const withStem = (head, lean) => () => random() < .13 ? stem() : tip(head(), lean);
+
+const STAGES = [
+  { text: "Maha, you make flowers for everybody", hint: "tap anywhere", bg: "#17101f", ink: "#ffe9d6", dot: seeds, lift: .35, fine: .5 },
+  { text: "but who makes them for you?", bg: "#ffb9cb", ink: "#6b0520", dot: withStem(roseHead, .35), lift: .75 },
+  { text: "I do.", bg: "#2540d8", ink: "#ffe138", dot: withStem(sunHead, 1.05), lift: .75 },
+  { text: "The florist deserves flowers too", bg: "#0c5a49", ink: "#ffd3e2", dot: withStem(lotusHead, .3), lift: .7 },
+  { text: "so this whole bouquet is yours", hint: "I love you, Maha", bg: "#cdbbff", ink: "#35105e", dot: bouquet, lift: .62, fine: .8 },
+];
+function build(dot) {
+  const d = new Float32Array(N * 6);
+  for (let i = 0; i < N; i++) { const [x, y, z, c] = dot(); d.set([x, y, z, ...c], i * 6); }
+  console.assert(d.every(Number.isFinite), "every dot has a real position and color");
+  return d;
+}
+
+let stage = 0, began = -9, lift = [.35, .35], fine = [.5, .5];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, SECS = calm ? .01 : 1.9;
+function words() {
+  const s = STAGES[stage];
+  document.body.style.backgroundColor = s.bg; document.body.style.color = s.ink;
+  document.getElementById("line").innerHTML = s.text.split(" ").map((w, i) => `<span style="animation-delay:${.25 + i * .09}s">${w}</span>`).join(" ");
+  document.getElementById("hint").textContent = s.hint || "";
+}
+words();
+
+const gl = document.getElementById("c").getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true });
+const now = () => performance.now() / 1000;
+let swap = () => {};
+document.getElementById("tap").onclick = () => {
+  if (now() - began < SECS) return; // let the flower finish forming
+  const from = stage;
+  stage = (stage + 1) % STAGES.length; began = now();
+  lift = [STAGES[from].lift, STAGES[stage].lift];
+  fine = [STAGES[from].fine || 1, STAGES[stage].fine || 1];
+  swap(from, stage); words();
+};
+
+if (gl) { // without WebGL the words and colors still work
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, `
+    attribute vec3 a, b, ca, cb; attribute vec4 rnd;
+    uniform float t, m, yaw, pitch, lift, size, calm; uniform vec2 scale, ptr;
+    varying vec3 col;
+    void main() {
+      float k = smoothstep(0., 1., clamp(m * 1.7 - rnd.w * .7, 0., 1.)), fly = sin(k * 3.14159) * (1. - calm);
+      vec3 q = mix(a, b, k);
+      float w = fly * (2.2 + rnd.x);                                   // swirl and burst while changing shape
+      q.xz = mat2(cos(w), -sin(w), sin(w), cos(w)) * q.xz;
+      q += (rnd.xyz - .5) * fly * 2.6 + sin(t * .9 + rnd.xyz * 40.) * .006;
+      q.xz = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw)) * q.xz;
+      q.yz = mat2(cos(pitch), sin(pitch), -sin(pitch), cos(pitch)) * q.yz;
+      q.y += lift;
+      float d = 5.2 - q.z;
+      vec2 s = q.xy * scale * 2.1 / d;
+      vec2 away = s - ptr; float near = exp(-dot(away / scale, away / scale) * 26.);
+      s += normalize(away + .0001) * near * .09;                       // dots part around the finger or mouse
+      col = mix(ca, cb, k) * (.8 + .22 * clamp(q.z + .5, -.6, 1.4));
+      gl_Position = vec4(s, d / 12. - .5, 1.);
+      gl_PointSize = size * (.75 + rnd.y * .6) * 5.2 / d;
+    }`));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `
+    precision mediump float; varying vec3 col;
+    void main() { vec2 c = gl_PointCoord - .5; if (dot(c, c) > .25) discard; gl_FragColor = vec4(col, 1.); }`));
+  gl.linkProgram(p); gl.useProgram(p); gl.enable(gl.DEPTH_TEST);
+
+  const U = Object.fromEntries(["t", "m", "yaw", "pitch", "lift", "size", "scale", "ptr", "calm"].map(n => [n, gl.getUniformLocation(p, n)]));
+  const put = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+  const point = (buf, name, n, stride, off) => { const l = gl.getAttribLocation(p, name); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride, off); };
+  const shapes = STAGES.map(s => put(build(s.dot)));
+  point(put(new Float32Array(N * 4).map(random)), "rnd", 4, 0, 0);
+  swap = (from, to) => { for (const [i, pos, col] of [[from, "a", "ca"], [to, "b", "cb"]]) { point(shapes[i], pos, 3, 24, 0); point(shapes[i], col, 3, 24, 12); } };
+  swap(0, 0);
+
+  let ptr = [9, 9], lean = 0;
+  addEventListener("pointermove", e => ptr = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]);
+  addEventListener("pointerup", e => { if (e.pointerType !== "mouse") ptr = [9, 9]; });
+  document.addEventListener("pointerleave", () => ptr = [9, 9]);
+  gl.uniform1f(U.calm, +calm);
+  const frame = () => {
+    const dpr = min(devicePixelRatio || 1, 2), w = innerWidth * dpr | 0, h = innerHeight * dpr | 0, cv = gl.canvas;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+    const t = now(), m = min(1, (t - began) / SECS), fit = min(1, w / h * 1.85); // shrink to fit tall phones
+    lean += ((abs(ptr[0]) <= 1 ? ptr[0] * .5 : 0) - lean) * .05;
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(U.t, calm ? 0 : t); gl.uniform1f(U.m, m);
+    gl.uniform1f(U.yaw, (calm ? 0 : sin(t * .45) * .55) + lean); gl.uniform1f(U.pitch, .42);
+    gl.uniform1f(U.lift, (lift[0] + (lift[1] - lift[0]) * m) / (.4 + .6 * fit));
+    gl.uniform1f(U.size, h / 900 * 5.2 * (.45 + .55 * fit) * (fine[0] + (fine[1] - fine[0]) * m));
+    gl.uniform2f(U.scale, fit * h / w, fit); gl.uniform2f(U.ptr, ...ptr);
+    gl.drawArrays(gl.POINTS, 0, N);
+    requestAnimationFrame(frame);
+  };
+  frame();
+}
+</script>
+</body>
+</html>
