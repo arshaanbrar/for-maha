@@ -3,19 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17101f">
 <title>For the Florist</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
 <style>
 /* Poster colors, one per flower. The flower itself is ~40k dots drawn in WebGL that re-form on every tap. */
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+html { background: #17101f; }
 body { background: #17101f; color: #ffe9d6; overflow: hidden; transition: background-color 1.2s, color 1.2s; font-family: "Dela Gothic One", "Arial Black", sans-serif; }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
-#tap { position: fixed; inset: 0; width: 100%; border: 0; padding: 0 20px max(30px, env(safe-area-inset-bottom)); background: none; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; }
+#tap { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border: 0; padding: 0 20px max(30px, env(safe-area-inset-bottom)); background: none; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; -webkit-tap-highlight-color: transparent; }
 #tap:focus-visible { outline: 4px solid currentColor; outline-offset: -10px; }
 #line { font-size: clamp(32px, min(8.6vw, 8.4vh), 84px); line-height: 1.06; max-width: 15em; text-wrap: balance; }
 #line span { display: inline-block; animation: pop .6s cubic-bezier(.2, 1.3, .4, 1) backwards; }
 @keyframes pop { from { opacity: 0; transform: translateY(.7em) rotate(6deg); } }
 #hint { font-size: clamp(18px, 2.4vw, 28px); min-height: 1.4em; }
+@media (max-height: 450px) { #line { font-size: min(4.4vw, 34px); max-width: none; } #hint { font-size: 15px; } #tap { gap: 4px; padding-bottom: max(12px, env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { #line span { animation: none; } body { transition: none; } }
 </style>
 </head>
@@ -24,7 +27,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
 <button id="tap"><span id="line" aria-live="polite"></span><span id="hint"></span></button>
 
 <script>
-const N = 42000, { sin, cos, PI, random, sqrt, exp, abs, min, max, floor } = Math;
+const PHONE = matchMedia("(pointer: coarse)").matches, N = PHONE ? 30000 : 42000, { sin, cos, PI, random, sqrt, exp, abs, min, max, floor } = Math;
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const dim = (c, k) => c.map(v => v * k);
@@ -114,15 +117,20 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, SECS = calm
 function words() {
   const s = STAGES[stage];
   document.body.style.backgroundColor = s.bg; document.body.style.color = s.ink;
+  document.documentElement.style.backgroundColor = s.bg; document.querySelector("meta[name=theme-color]").content = s.bg; // phone status bar matches
   document.getElementById("line").innerHTML = s.text.split(" ").map((w, i) => `<span style="animation-delay:${.25 + i * .09}s">${w}</span>`).join(" ");
   document.getElementById("hint").textContent = s.hint || "";
 }
 words();
 
-const gl = document.getElementById("c").getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true });
+const gl = document.getElementById("c").getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance", premultipliedAlpha: true });
 const now = () => performance.now() / 1000;
 let swap = () => {};
-document.getElementById("tap").onclick = () => {
+let down = null, dragged = false;
+addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; dragged = false; });
+addEventListener("pointermove", e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 14) dragged = true; });
+document.getElementById("tap").onclick = e => {
+  if (dragged && e.detail) return; // playing with the dots isn't a tap
   if (now() - began < SECS) return; // let the flower finish forming
   const from = stage;
   stage = (stage + 1) % STAGES.length; began = now();
@@ -170,11 +178,17 @@ if (gl) { // without WebGL the words and colors still work
 
   let ptr = [9, 9], lean = 0;
   addEventListener("pointermove", e => ptr = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]);
-  addEventListener("pointerup", e => { if (e.pointerType !== "mouse") ptr = [9, 9]; });
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, e => { down = null; if (e.pointerType !== "mouse") ptr = [9, 9]; });
   document.addEventListener("pointerleave", () => ptr = [9, 9]);
   gl.uniform1f(U.calm, +calm);
-  const frame = () => {
-    const dpr = min(devicePixelRatio || 1, 2), w = innerWidth * dpr | 0, h = innerHeight * dpr | 0, cv = gl.canvas;
+  gl.canvas.addEventListener("webglcontextlost", () => document.addEventListener("visibilitychange", () => { if (!document.hidden) location.reload(); })); // phones drop graphics in the background
+  // Dots are in random order, so a slower phone can draw only the first few and still get the whole flower.
+  let count = N, last = 0, slow = 0;
+  const frame = ms => {
+    const gap = ms - last; last = ms;
+    if (gap > 24 && gap < 200) slow++; else if (slow) slow -= .5;
+    if (slow > 20 && count > 12000) { count = floor(count * .8); slow = 0; }
+    const dpr = min(devicePixelRatio || 1, 2), cv = gl.canvas, w = cv.clientWidth * dpr | 0, h = cv.clientHeight * dpr | 0;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
     const t = now(), m = min(1, (t - began) / SECS), fit = min(1, w / h * 1.85); // shrink to fit tall phones
     lean += ((abs(ptr[0]) <= 1 ? ptr[0] * .5 : 0) - lean) * .05;
@@ -182,12 +196,12 @@ if (gl) { // without WebGL the words and colors still work
     gl.uniform1f(U.t, calm ? 0 : t); gl.uniform1f(U.m, m);
     gl.uniform1f(U.yaw, (calm ? 0 : sin(t * .45) * .55) + lean); gl.uniform1f(U.pitch, .42);
     gl.uniform1f(U.lift, (lift[0] + (lift[1] - lift[0]) * m) / (.4 + .6 * fit));
-    gl.uniform1f(U.size, h / 900 * 5.2 * (.45 + .55 * fit) * (fine[0] + (fine[1] - fine[0]) * m));
+    gl.uniform1f(U.size, sqrt(42000 / count) * h / 900 * 5.2 * (.45 + .55 * fit) * (fine[0] + (fine[1] - fine[0]) * m));
     gl.uniform2f(U.scale, fit * h / w, fit); gl.uniform2f(U.ptr, ...ptr);
-    gl.drawArrays(gl.POINTS, 0, N);
+    gl.drawArrays(gl.POINTS, 0, count);
     requestAnimationFrame(frame);
   };
-  frame();
+  requestAnimationFrame(frame);
 }
 </script>
 </body>
